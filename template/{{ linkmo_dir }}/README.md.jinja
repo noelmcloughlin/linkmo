@@ -1,8 +1,12 @@
 # {{ linkmo_dir }}
 
-A command line and an HTTP API over the `{{ project_slug }}` LinkML schema and its data. Both are built from the schema when they start: one command and one endpoint per exposed class, with one filter per slot of the class. Nothing is generated into this folder ahead of time, so a slot added to the schema is a filter at the next start.
+A command line and an HTTP API over the `{{ project_slug }}` LinkML schema and its data. Both are built from the schema when they start: one command and one endpoint per exposed class, with one filter per slot of the class. {% if datamodel_module.startswith(python_package ~ '.') %}Only the datamodel is generated ahead of time{% else %}Nothing is generated into this folder ahead of time{% endif %}, so a slot added to the schema is a filter at the next start.
 
 The linkmo copier template made this project{% if sidecar_found %} beside the LinkML sidecar in `{{ sidecar_dir or '.' }}/`{% endif %}. It reads the schema from `{{ schema_path }}` and the records from {% if data_source == 'yaml' %}the YAML files under `{{ data_path }}`{% else %}`{{ data_object }}`{% endif %}.
+{%- if datamodel_module.startswith(python_package ~ '.') %}
+
+The datamodel is `src/{{ datamodel_module | replace('.', '/') }}.py`, which gen-pydantic writes from the schema. Run `just gen-datamodel` after the schema changes, and commit the file.
+{%- endif %}
 
 ## Use it
 

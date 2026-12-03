@@ -66,6 +66,26 @@ def test_without_a_sidecar_the_defaults_fall_back_to_the_host(tmp_path):
     assert "sidecar" not in readme
 
 
+def test_without_a_sidecar_the_schema_file_names_the_slug_and_the_project_holds_the_datamodel(tmp_path):
+    host = h.make_plain_host(tmp_path)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        h.render_linkmo(host, {"schema_path": "model/pets.yaml"})
+    recorded = h.answers(host)
+    # The host folder is called host, so a slug of pets can only have come from the schema file.
+    assert recorded["project_slug"] == "pets" and recorded["linkmo_dir"] == "pets-linkmo"
+    assert recorded["command_name"] == "pets" and recorded["python_package"] == "pets_linkmo"
+    assert recorded["datamodel_module"] == "pets_linkmo.pets_pydantic"
+    project = host / "pets-linkmo"
+    if h.LINKML_BIN:
+        datamodel = (project / "src" / "pets_linkmo" / "pets_pydantic.py").read_text(encoding="utf-8")
+        assert "class Animal(" in datamodel
+    readme = (project / "README.md").read_text(encoding="utf-8")
+    assert "The datamodel is `src/pets_linkmo/pets_pydantic.py`" in readme and "sidecar" not in readme
+    # The copy step imports the project's settings, and leaves no bytecode behind.
+    assert not list(project.rglob("__pycache__"))
+
+
 def test_copying_into_the_current_folder_names_the_slug_after_it(tmp_path, monkeypatch):
     host = h.make_host(tmp_path, None, name="Zoo-Host")
     monkeypatch.chdir(host)
@@ -206,7 +226,8 @@ def test_a_hyphenated_slug_gives_importable_defaults(tmp_path):
         warnings.simplefilter("ignore")
         h.render_linkmo(host, {"project_slug": "my-schema"})
     recorded = h.answers(host)
-    assert recorded["datamodel_module"] == "my_schema.datamodel.my_schema_pydantic"
+    # Without a sidecar the datamodel is a module of the project's own package.
+    assert recorded["datamodel_module"] == "my_schema_linkmo.my_schema_pydantic"
     assert recorded["python_package"] == "my_schema_linkmo"
     assert recorded["linkmo_dir"] == "my-schema-linkmo" and recorded["command_name"] == "my-schema"
     # The schema's own path keeps the slug as the sidecar spells it.

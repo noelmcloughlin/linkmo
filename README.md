@@ -16,7 +16,7 @@ From the root of a host that has a `.linkml/` sidecar, with copier 9.4 or later:
 copier copy --trust gh:noelmcloughlin/linkmo .
 ```
 
-Copier takes the latest release; `--vcs-ref v0.1.0` pins one. It needs `--trust` for the one copy step, which generates the sidecar's Python datamodel when it is missing. The answers go to `.copier-answers.linkmo.yml` at the host root, beside the sidecar's answers.
+Copier takes the latest release; `--vcs-ref v0.1.0` pins one. It needs `--trust` for the one copy step, which generates the Python datamodel when it is missing. The answers go to `.copier-answers.linkmo.yml` at the host root, beside the sidecar's answers.
 
 Copier writes the project to `<slug>-linkmo/`. Its recipes run from the host root the way the sidecar's do:
 
@@ -27,19 +27,31 @@ just --justfile pets-linkmo/justfile serve         # the API on http://localhost
 just --justfile pets-linkmo/justfile test
 ```
 
+### A host without a sidecar
+
+A host that keeps its schema in a place of its own needs no sidecar. Name the schema, and the other answers follow from it:
+
+```bash
+copier copy --trust -d schema_path=model/pets.yaml gh:noelmcloughlin/linkmo .
+```
+
+The schema file's name gives the slug, so this writes `pets-linkmo/`. The datamodel goes inside the project, as `src/pets_linkmo/pets_pydantic.py`. The copy step writes it when it finds gen-pydantic. `just gen-datamodel` writes it again after the schema changes, and gets linkml through uv when gen-pydantic is not installed. Commit the file. A data directory that does not exist yet holds no records.
+
 ## The questions
 
 Defaults are read from the sidecar's answers where they exist.
 
 - `sidecar_answers_file`: `.linkml/.copier-answers.yml`, where the other defaults come from.
 
-- `project_slug`: the sidecar's slug, else the host folder's name.
+- `schema_path`: `.linkml/src/<slug>/schema/<slug>.yaml`, the sidecar's schema. A schema inside an installed package is written `pkg:<package>/<path>`.
+
+- `project_slug`: the sidecar's slug, else the schema file's name.
 
 - `linkmo_dir`: `<slug>-linkmo`, the project's folder.
 
-- `schema_path`: `.linkml/src/<slug>/schema/<slug>.yaml`. A schema inside an installed package is written `pkg:<package>/<path>`.
+- `python_package`: `<slug>_linkmo`.
 
-- `datamodel_module`: `<slug>.datamodel.<slug>_pydantic`, the sidecar's gen-pydantic output, or any installed module.
+- `datamodel_module`: `<slug>.datamodel.<slug>_pydantic`, the sidecar's gen-pydantic output. Without a sidecar it is `<package>.<slug>_pydantic`, inside the project. Any installed module can be named instead.
 
 - `root_class`: empty, which means the class the schema marks `tree_root`. Its collection slots decide which classes are exposed until the exposure file names them.
 
@@ -58,8 +70,6 @@ Defaults are read from the sidecar's answers where they exist.
 - `api`: `fastapi`, the only choice in this version.
 
 - `command_name`: the slug with dashes.
-
-- `python_package`: `<slug>_linkmo`.
 
 - `env_prefix`: the package's name in capitals, which starts each setting's environment variable, as in `PETS_LINKMO_DATA`. Choose another when the host already has variables that start with it.
 

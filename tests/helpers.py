@@ -177,6 +177,17 @@ def make_host(root: Path, sidecar_source: Path | None, name: str = "host") -> Pa
     return host
 
 
+def make_plain_host(root: Path, schema: str = "model/pets.yaml", name: str = "host") -> Path:
+    """A host with no sidecar: the pets schema in a folder of the host's own, and the records."""
+    host = root / name
+    git_init(host)
+    (host / schema).parent.mkdir(parents=True)
+    shutil.copy2(PETS / "pets.yaml", host / schema)
+    shutil.copytree(PETS / "data", host / "data")
+    commit_all(host, "a host with a schema of its own")
+    return host
+
+
 def task_env(**values: str):
     """Environment variables for copier's tasks and migrations, for the length of a with block."""
     if LINKML_BIN:

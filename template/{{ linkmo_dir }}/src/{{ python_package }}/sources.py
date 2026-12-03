@@ -5,6 +5,7 @@ and of its subclasses whose slots hold the given values. A record matches a filt
 the slot equals the value or, for a multivalued slot, when its list holds the value.
 
 ``YamlDirectory`` reads every ``.yaml``, ``.yml`` and ``.json`` file under a directory once.
+A directory that does not exist holds no records, and a warning says so.
 A file whose name starts with a class name and a dash, as in ``Person-001.yaml``, holds
 records of that class. Any other file holds an instance of the root class, or a list of
 them, whose collection slots hold the records.
@@ -138,16 +139,20 @@ class YamlDirectory:
     """Every record in a directory of YAML instance files, read once and kept in memory."""
 
     def __init__(self, directory: Path):
-        if not directory.is_dir():
-            raise FileNotFoundError(
-                f"The data directory {directory} does not exist; set {settings.ENV_PREFIX}_DATA "
-                "or answer data_path again with copier update"
-            )
         self.directory = directory
         self.records: list[tuple[str, BaseModel]] = []
         self.errors: dict[str, list[str]] = defaultdict(list)
         self.files = 0
-        self._load()
+        if directory.is_dir():
+            self._load()
+        else:
+            # A host that has stored no record yet has no directory, so it holds none.
+            logger.warning(
+                "The data directory %s does not exist, so there are no records. Create it, set "
+                "%s_DATA, or answer data_path again with copier update.",
+                directory,
+                settings.ENV_PREFIX,
+            )
 
     def _load(self) -> None:
         view = schema_view()

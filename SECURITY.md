@@ -12,7 +12,7 @@ Only the latest release receives fixes. A security fix ships as a patch release,
 
 ## What runs when you apply the template
 
-Copier needs `--trust` for one task, which runs only on the first copy. It runs `scripts/gen_datamodel.py --if-missing`, which runs gen-pydantic and gen-python over the schema when the sidecar's datamodel is missing, and installs nothing. It finds them through `LINKMO_LINKML_BIN`, then the sidecar's `.venv`, then `PATH`. [copier.yaml](copier.yaml) says when the task runs.
+Copier needs `--trust` for one task, which runs only on the first copy. It runs `scripts/gen_datamodel.py --if-missing`, which runs gen-pydantic, and gen-python beside a sidecar, over the schema when the datamodel is missing, and installs nothing. It finds them through `LINKMO_LINKML_BIN`, then the sidecar's `.venv`, then the project's own `.venv`, then `PATH`. [copier.yaml](copier.yaml) says when the task runs. The `gen-datamodel` recipe, which a person runs, can also get gen-pydantic through uv, which installs the project's docs dependency group.
 
 ## What a generated project exposes
 

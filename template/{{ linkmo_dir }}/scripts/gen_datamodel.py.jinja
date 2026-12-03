@@ -1,20 +1,30 @@
-"""Generate the sidecar's Python datamodel when the project's datamodel is there.
+"""Generate the Python datamodel the project imports, from the schema.
 
-The linkmo template runs this once, at the end of its first copy, with --if-missing. When
-`{{ datamodel_module }}` points into the sidecar's src/, it writes what the sidecar's own
-`just gen-python` writes: the pydantic module the project imports, and the dataclasses
-module that the sidecar's datamodel package imports beside it. With --if-missing it
-writes only the files that do not exist. It never installs anything, and it changes
-nothing when the datamodel is in an installed package.
+The linkmo template runs this once, at the end of its first copy, with --if-missing, which
+writes only the files that do not exist. Run it again at any time with `just gen-datamodel`,
+which replaces them, for example after the schema changes.
+
+Where `{{ datamodel_module }}` lives decides what is written:
+
+- In the sidecar's src/, it writes what the sidecar's own `just gen-python` writes: the
+  pydantic module the project imports, and the dataclasses module that the sidecar's
+  datamodel package imports beside it.
+- In this project's own package, it writes the pydantic module alone. A host without a
+  sidecar keeps its datamodel there. Commit the file, so that the project runs where the
+  generators are not installed.
+- Anywhere else, such as an installed package, it writes nothing.
 
 The generators, gen-pydantic and gen-python from the linkml package, are looked for in:
 
 1. the folder named by LINKMO_LINKML_BIN, such as another environment's bin/;
 2. the sidecar's own environment, {{ sidecar_dir or '.' }}/.venv, which its `just install` makes;
-3. the PATH.
+3. this project's own environment, {{ linkmo_dir }}/.venv;
+4. the PATH.
 
-With none of them, it says what to run and stops without failing the copy. Run it again
-at any time with `just gen-datamodel`, which replaces both files.
+`just gen-datamodel` then falls back to uv, which runs the generator from the project's
+docs dependency group and installs that group on first use. The first of these that runs
+the generator without an error writes the file. The copy step installs nothing: with no
+generator it says what to run and stops without failing the copy.
 """
 
 from __future__ import annotations
@@ -26,33 +36,60 @@ import subprocess
 import sys
 from pathlib import Path
 
-HOST_ROOT = Path(__file__).resolve().parents[2]
+PROJECT = Path(__file__).resolve().parents[1]
+HOST_ROOT = PROJECT.parent
 SIDECAR = HOST_ROOT / "{{ sidecar_dir or '.' }}"
 SCHEMA = "{{ schema_path }}"
 MODULE = "{{ datamodel_module }}"
+PACKAGE = "{{ python_package }}"
 SLUG = "{{ project_slug }}"
 
 
 def outputs() -> list[tuple[str, Path]]:
-    """The generator and the file of each module to write, or nothing outside the sidecar."""
+    """The generator and the file of each module to write, or nothing for a module that
+    is in neither the sidecar nor this project."""
     package = MODULE.split(".", 1)[0]
+    relative = Path(*MODULE.split(".")).with_suffix(".py")
+    if package == PACKAGE:
+        return [("gen-pydantic", PROJECT / "src" / relative)]
     if not (SIDECAR / "src" / package).is_dir():
         return []
-    pydantic_file = SIDECAR / "src" / Path(*MODULE.split(".")).with_suffix(".py")
+    pydantic_file = SIDECAR / "src" / relative
     return [
         ("gen-pydantic", pydantic_file),
         ("gen-python", pydantic_file.parent / f"{SLUG}.py"),
     ]
 
 
-def find(generator: str) -> str | None:
-    folders = [os.environ.get("LINKMO_LINKML_BIN", ""), str(SIDECAR / ".venv" / "bin"), str(SIDECAR / ".venv" / "Scripts")]
+def schema_file() -> Path | None:
+    """The schema, resolved as the project resolves it, or None when it is not there."""
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(PROJECT / "src"))
+    from {{ python_package }}.settings import host_path
+
+    try:
+        path = host_path(SCHEMA)
+    except FileNotFoundError:
+        return None
+    return path if path.is_file() else None
+
+
+def commands(generator: str, with_uv: bool) -> list[list[str]]:
+    """The commands that may run a generator, in the order the module docstring lists."""
+    found = []
+    folders = [os.environ.get("LINKMO_LINKML_BIN", "")]
+    folders += [str(home / ".venv" / scripts) for home in (SIDECAR, PROJECT) for scripts in ("bin", "Scripts")]
     for folder in filter(None, folders):
         for name in (generator, f"{generator}.exe"):
             candidate = Path(folder) / name
             if candidate.is_file():
-                return str(candidate)
-    return shutil.which(generator)
+                found.append([str(candidate)])
+    on_path = shutil.which(generator)
+    if on_path:
+        found.append([on_path])
+    if with_uv and shutil.which("uv"):
+        found.append(["uv", "run", "--project", str(PROJECT), "--group", "docs", generator])
+    return found
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -60,31 +97,37 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--if-missing", action="store_true", help="write only the files that do not exist")
     args = parser.parse_args(argv)
     lenient = 0 if args.if_missing else 1
+    recipe = "just --justfile {{ linkmo_dir }}/justfile gen-datamodel"
     wanted = outputs()
     if not wanted:
-        print(f"gen-datamodel: {MODULE} is not in the sidecar; nothing to generate")
+        print(f"gen-datamodel: {MODULE} is in neither the sidecar nor this project; nothing to generate")
         return 0
     if args.if_missing:
         wanted = [(generator, target) for generator, target in wanted if not target.is_file()]
         if not wanted:
             print("gen-datamodel: the datamodel exists; left as it is")
             return 0
-    schema = HOST_ROOT / SCHEMA
-    if not schema.is_file():
-        print(f"gen-datamodel: the schema {SCHEMA} does not exist yet; run `just gen-datamodel` once it does")
+    schema = schema_file()
+    if schema is None:
+        print(f"gen-datamodel: the schema {SCHEMA} is not there yet; run `{recipe}` once it is")
         return lenient
     for generator, target in wanted:
-        command = find(generator)
-        if command is None:
+        result = None
+        for command in commands(generator, with_uv=not args.if_missing):
+            result = subprocess.run([*command, str(schema)], capture_output=True, text=True)
+            if result.returncode == 0:
+                break
+        if result is None:
             print(
-                f"gen-datamodel: {generator} not found. Run `just --justfile {{ sidecar_dir or '.' }}/justfile "
-                "install` for the sidecar's environment, or set LINKMO_LINKML_BIN, then `just gen-datamodel`."
+                f"gen-datamodel: {generator} not found. Run `{recipe}`, which gets it with uv, "
+                "or set LINKMO_LINKML_BIN to a folder that has it."
             )
             return lenient
-        result = subprocess.run([command, str(schema)], capture_output=True, text=True)
         if result.returncode != 0:
             sys.stderr.write(result.stderr)
             print(f"gen-datamodel: {generator} failed with exit code {result.returncode}")
+            if args.if_missing:
+                print(f"gen-datamodel: run `{recipe}` to generate the datamodel")
             return lenient and result.returncode
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(result.stdout, encoding="utf-8")

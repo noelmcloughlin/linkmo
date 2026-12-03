@@ -1,7 +1,8 @@
 # The linkmo copier template: a command line, an HTTP API and tests over a LinkML schema
 # and its data. Apply it to the root of a host project, beside the .linkml/ sidecar that
-# linkml-project-copier made. It records its answers in .copier-answers.linkmo.yml, reads
-# its defaults from the sidecar's answers, and writes nothing under .linkml/.
+# linkml-project-copier made, or to a host that keeps its schema anywhere else. It records
+# its answers in .copier-answers.linkmo.yml, reads its defaults from the sidecar's answers
+# when there are any, and writes nothing under .linkml/.
 #
 # Settings: https://copier.readthedocs.io/en/stable/configuring/
 
@@ -24,13 +25,38 @@ sidecar_found:
   default: "{{ _external_data.sidecar.project_slug is defined }}"
   when: false
 
+host_slug:
+  type: str
+  default: >-
+    {{ _copier_conf.dst_path | string | realpath | basename | lower
+       | regex_replace('[^a-z0-9]+', '_') | regex_replace('^[^a-z]+|_+$', '') }}
+  when: false
+
+schema_path:
+  type: str
+  help: |
+    Where is the LinkML schema? Give a path from the host root, or
+    pkg:<package>/<path> for a schema inside an installed package.
+  default: >-
+    {%- set slug = project_slug | default(_external_data.sidecar.project_slug | default(host_slug, true), true) -%}
+    {%- if sidecar_found -%}
+    {{ (sidecar_dir ~ '/') if sidecar_dir else '' }}src/{{ slug }}/schema/{{ slug }}.yaml
+    {%- else -%}
+    schema/{{ slug }}.yaml
+    {%- endif -%}
+
 project_slug:
   type: str
-  help: The schema's slug, which names its schema file and its datamodel module
+  help: |
+    The schema's slug, which names the project's folder, its package and its command.
+    Beside a sidecar it is the sidecar's slug, which also names the schema file and the
+    datamodel module.
+  # Without a sidecar the schema file's name gives the slug, and the host folder's name
+  # does when the file's name gives none.
   default: >-
-    {{ _external_data.sidecar.project_slug
-       | default(_copier_conf.dst_path | string | realpath | basename | lower
-                 | regex_replace('[^a-z0-9]+', '_') | regex_replace('^[^a-z]+|_+$', ''), true) }}
+    {%- set stem = schema_path | basename | regex_replace('[.][^.]*$', '') | lower
+                   | regex_replace('[^-_a-z0-9]+', '_') | regex_replace('^[^a-z]+|[-_]+$', '') -%}
+    {{ _external_data.sidecar.project_slug | default(stem if stem | length > 1 else host_slug, true) }}
   validator: >-
     {% if not (project_slug | regex_search('^[a-z][-_a-z0-9]+$', ignorecase=False)) %}
     Start with a lowercase letter, then lowercase letters, digits, '-' or '_'.
@@ -49,26 +75,29 @@ linkmo_dir:
     The project cannot share the sidecar's folder.
     {% endif %}
 
-schema_path:
+python_package:
   type: str
-  help: |
-    Where is the LinkML schema? Give a path from the host root, or
-    pkg:<package>/<path> for a schema inside an installed package.
-  default: >-
-    {%- if _external_data.sidecar.project_slug is defined -%}
-    {{ (sidecar_dir ~ '/') if sidecar_dir else '' }}src/{{ project_slug }}/schema/{{ project_slug }}.yaml
-    {%- else -%}
-    schema/{{ project_slug }}.yaml
-    {%- endif -%}
+  help: The Python package that will hold the generated code
+  default: "{{ project_slug | replace('-', '_') }}_linkmo"
+  validator: >-
+    {% if not (python_package | regex_search('^[a-z_][a-z0-9_]*$', ignorecase=False)) %}
+    A Python package name: lowercase letters, digits and '_'.
+    {% elif python_package == project_slug %}
+    Use a name other than the schema's slug, which the sidecar's package already has.
+    {% endif %}
 
 datamodel_module:
   type: str
   help: |
-    Which Python module did gen-pydantic make from the schema? The default is the
-    sidecar's own output, which the copy step generates when it is missing.
+    Which Python module does gen-pydantic make from the schema? The default is the
+    sidecar's own output or, without a sidecar, a module inside the project's package.
+    The copy step generates either when it is missing. An installed module is left alone.
   # A slug may carry a hyphen, which no module path can, so the default writes it as
   # an underscore.
-  default: "{{ project_slug | replace('-', '_') }}.datamodel.{{ project_slug | replace('-', '_') }}_pydantic"
+  default: >-
+    {%- set slug = project_slug | replace('-', '_') -%}
+    {%- if sidecar_found -%}{{ slug }}.datamodel.{{ slug }}_pydantic
+    {%- else -%}{{ python_package }}.{{ slug }}_pydantic{%- endif -%}
   validator: >-
     {% if not (datamodel_module | regex_search('^[A-Za-z_][A-Za-z0-9_]*([.][A-Za-z_][A-Za-z0-9_]*)*$')) %}
     A dotted Python module path, such as my_schema.datamodel.my_schema_pydantic.
@@ -167,17 +196,6 @@ command_name:
     Start with a letter, then letters, digits, '.', '_' or '-'.
     {% endif %}
 
-python_package:
-  type: str
-  help: The Python package that will hold the generated code
-  default: "{{ project_slug | replace('-', '_') }}_linkmo"
-  validator: >-
-    {% if not (python_package | regex_search('^[a-z_][a-z0-9_]*$', ignorecase=False)) %}
-    A Python package name: lowercase letters, digits and '_'.
-    {% elif python_package == project_slug %}
-    Use a name other than the schema's slug, which the sidecar's package already has.
-    {% endif %}
-
 env_prefix:
   type: str
   help: |
@@ -224,7 +242,7 @@ _skip_if_exists:
 
 # The one task runs only on the first copy, because copier runs tasks during an update
 # too, inside its temporary renders. It generates the datamodel only when the module points
-# into the sidecar and the file is missing, and it never installs anything.
+# into the sidecar or the project and the file is missing, and it never installs anything.
 _tasks:
   - command:
       - "{{ _copier_python }}"

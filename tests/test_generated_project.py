@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import textwrap
+import warnings
 from pathlib import Path
 
 import pytest
@@ -166,6 +167,38 @@ def test_the_derived_exposure_is_the_root_class_collections(tmp_path, sidecar_te
     # The generated tests pass on the derived exposure too, with an empty count table.
     result = h.run_project(project, "-m", "pytest", "-q", "-p", "no:cacheprovider")
     assert result.returncode == 0, result.stdout[-3000:]
+
+
+@pytest.fixture(scope="module")
+def plain_project(tmp_path_factory) -> Path:
+    """A pets project in a host with no sidecar, whose schema is in a folder of its own."""
+    host = h.make_plain_host(tmp_path_factory.mktemp("plain"))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        h.render_linkmo(host, {"schema_path": "model/pets.yaml"})
+    return host / "pets-linkmo"
+
+
+def test_a_host_without_a_sidecar_runs_on_a_datamodel_of_its_own(plain_project):
+    datamodel = plain_project / "src" / "pets_linkmo" / "pets_pydantic.py"
+    assert datamodel.is_file(), "the copy step wrote no datamodel"
+    count = h.run_project(plain_project, "-m", "pets_linkmo", "animal", "--count")
+    assert count.returncode == 0 and count.stdout.strip() == "15", count.stderr
+    result = h.run_project(plain_project, "-m", "pytest", "-q", "-p", "no:cacheprovider")
+    assert result.returncode == 0, result.stdout[-3000:]
+    # The recipe replaces the file, as it must after the schema changes.
+    datamodel.write_text("# out of date\n", encoding="utf-8")
+    result = h.run_just(plain_project, "gen-datamodel")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "wrote pets-linkmo/src/pets_linkmo/pets_pydantic.py with gen-pydantic" in result.stdout
+    assert "class Animal(" in datamodel.read_text(encoding="utf-8")
+
+
+def test_a_data_directory_that_does_not_exist_holds_no_records(plain_project, tmp_path):
+    result = _run_with_data(plain_project, tmp_path / "not-yet", "animal")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {"items": [], "count": 0, "validation_errors": []}
+    assert "does not exist, so there are no records" in result.stderr
 
 
 def test_a_default_label_keeps_capitals_and_leaves_a_mass_noun_alone(pets_project):
