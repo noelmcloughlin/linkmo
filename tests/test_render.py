@@ -50,6 +50,25 @@ def test_external_data_follows_a_sidecar_answers_file_elsewhere(tmp_path):
     assert (host / "zoo-linkmo" / "src" / "zoo_linkmo" / "settings.py").is_file()
 
 
+def test_a_linkml_project_at_the_repository_root_is_found(tmp_path, sidecar_template):
+    host = h.make_root_host(tmp_path, sidecar_template)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        h.render_linkmo(host)
+    assert not [w for w in caught if issubclass(w.category, MissingFileWarning)]
+    recorded = h.answers(host)
+    assert recorded["sidecar_answers_file"] == ".copier-answers.yml"
+    assert recorded["project_slug"] == "pets" and recorded["schema_path"] == "src/pets/schema/pets.yaml"
+    assert recorded["datamodel_module"] == "pets.datamodel.pets_pydantic"
+    assert "beside the LinkML project in this repository" in (host / "pets-linkmo" / "README.md").read_text(encoding="utf-8")
+    # The LinkML project keeps its own answers file, and its update still finds it.
+    assert h.answers(host, ".copier-answers.yml")["_src_path"] == str(sidecar_template)
+    if h.LINKML_BIN:
+        assert (host / "src" / "pets" / "datamodel" / "pets_pydantic.py").is_file()
+        count = h.run_project(host / "pets-linkmo", "-m", "pets_linkmo", "animal", "--count")
+        assert count.returncode == 0 and count.stdout.strip() == "15", count.stderr
+
+
 def test_without_a_sidecar_the_defaults_fall_back_to_the_host(tmp_path):
     host = h.make_host(tmp_path, None, name="My Host")
     with warnings.catch_warnings(record=True) as caught:
@@ -144,7 +163,7 @@ def test_the_project_files(pets_host):
     assert '"OPENAPI", "pets-linkmo/docs/openapi.json"' in settings
     assert '"ENTITIES", "pets-linkmo/ui/entities.json"' in settings
     readme = (project / "README.md").read_text(encoding="utf-8")
-    assert "beside the LinkML sidecar in `.linkml/`" in readme
+    assert "beside the LinkML project in `.linkml/`" in readme
     # A project stores nothing until its owner answers that it does.
     assert h.answers(host)["writable"] is False and "Storing records" not in readme
     assert not (project / "tests" / "test_write.py").exists()

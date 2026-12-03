@@ -8,6 +8,7 @@ A version is a git tag, which copier records in each host's `.copier-answers.lin
 
 ### Added
 
+- **A LinkML project at the repository's root is found.** `sidecar_answers_file` defaults to `.copier-answers.yml` when linkml-project-copier wrote one there and no `.linkml/` project exists.
 - **A host without a sidecar gets a datamodel of its own.** Naming the schema with `-d schema_path=...` is enough: the schema file's name gives the slug, and the copy step and `just gen-datamodel` write `<package>.<slug>_pydantic` inside the project.
 - **`just gen-datamodel` gets gen-pydantic through uv** when no environment has it.
 - **The `writable` question.** A writable project stores new records: `add <class>` on the command line and `POST /<class>` in the API validate one record with the datamodel and write it to the data directory as `<Class>-<identifier>.yaml`. A POST needs the key in `<PREFIX>_API_KEY`.

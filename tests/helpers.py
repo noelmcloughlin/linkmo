@@ -177,6 +177,17 @@ def make_host(root: Path, sidecar_source: Path | None, name: str = "host") -> Pa
     return host
 
 
+def make_root_host(root: Path, sidecar_source: Path, name: str = "host") -> Path:
+    """A host that is itself a LinkML project: linkml-project-copier rendered at its root."""
+    host = root / name
+    git_init(host)
+    run_copy(str(sidecar_source), host, data=SIDECAR_ANSWERS, defaults=True, unsafe=True, vcs_ref="main", quiet=True)
+    shutil.copy2(PETS / "pets.yaml", host / "src" / "pets" / "schema" / "pets.yaml")
+    shutil.copytree(PETS / "data", host / "data")
+    commit_all(host, "a LinkML project at the root")
+    return host
+
+
 def make_plain_host(root: Path, schema: str = "model/pets.yaml", name: str = "host") -> Path:
     """A host with no sidecar: the pets schema in a folder of the host's own, and the records."""
     host = root / name

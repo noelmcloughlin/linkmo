@@ -2,7 +2,7 @@
 
 A command line and an HTTP API over the `{{ project_slug }}` LinkML schema and its data. Both are built from the schema when they start: one command and one endpoint per exposed class, with one filter per slot of the class. {% if datamodel_module.startswith(python_package ~ '.') %}Only the datamodel is generated ahead of time{% else %}Nothing is generated into this folder ahead of time{% endif %}, so a slot added to the schema is a filter at the next start.
 
-The linkmo copier template made this project{% if sidecar_found %} beside the LinkML sidecar in `{{ sidecar_dir or '.' }}/`{% endif %}. It reads the schema from `{{ schema_path }}` and the records from {% if data_source == 'yaml' %}the YAML files under `{{ data_path }}`{% else %}`{{ data_object }}`{% endif %}.
+The linkmo copier template made this project{% if sidecar_found %} beside the LinkML project in {% if sidecar_dir %}`{{ sidecar_dir }}/`{% else %}this repository{% endif %}{% endif %}. It reads the schema from `{{ schema_path }}` and the records from {% if data_source == 'yaml' %}the YAML files under `{{ data_path }}`{% else %}`{{ data_object }}`{% endif %}.
 {%- if datamodel_module.startswith(python_package ~ '.') %}
 
 The datamodel is `src/{{ datamodel_module | replace('.', '/') }}.py`, which gen-pydantic writes from the schema. Run `just gen-datamodel` after the schema changes, and commit the file.
@@ -45,4 +45,4 @@ The template created these files once and never overwrites them:
 - `tests/expected_counts.yaml` lists the questions your data must answer and how many records each returns.
 - `project.justfile` holds your own recipes.
 
-Everything else follows the template. Run `copier update -a .copier-answers.linkmo.yml --trust` from the host root to bring in a new version. It updates this template on its own{% if sidecar_found %} and does not touch the sidecar{% endif %}.
+Everything else follows the template. Run `copier update -a .copier-answers.linkmo.yml --trust` from the host root to bring in a new version. It updates this template on its own{% if sidecar_found %} and does not touch the LinkML project{% endif %}.

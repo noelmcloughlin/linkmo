@@ -11,9 +11,19 @@
 sidecar_answers_file:
   type: str
   help: |
-    Where are the LinkML sidecar's copier answers, relative to the host root?
-    The next questions take their defaults from that file when it exists.
-  default: .linkml/.copier-answers.yml
+    Is the schema in a project that linkml-project-copier made? Give that project's
+    copier answers file, as a path from the root of this repository. The next questions
+    take their defaults from it. Keep the default when there is no such project.
+  # A LinkML project in .linkml/ is found first, then one at the repository's root.
+  default: >-
+    {%- set root = _copier_conf.dst_path | string | realpath -%}
+    {%- if not (root ~ '/.linkml/.copier-answers.yml') | fileglob
+           and (root ~ '/.copier-answers.yml') | fileglob
+           and _external_data.root_project.project_slug is defined -%}
+    .copier-answers.yml
+    {%- else -%}
+    .linkml/.copier-answers.yml
+    {%- endif -%}
 
 sidecar_dir:
   type: str
@@ -248,6 +258,8 @@ _answers_file: .copier-answers.linkmo.yml
 # them, so that the answers recorded here are what every later render reads.
 _external_data:
   sidecar: "{{ sidecar_answers_file }}"
+  # Read only when the file exists, to see whether a LinkML project made it.
+  root_project: .copier-answers.yml
 
 # Files the project owns once they exist: copier creates them, then leaves them alone.
 _skip_if_exists:

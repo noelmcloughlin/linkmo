@@ -41,7 +41,7 @@ The schema file's name gives the slug, so this writes `pets-linkmo/`. The datamo
 
 Defaults are read from the sidecar's answers where they exist.
 
-- `sidecar_answers_file`: `.linkml/.copier-answers.yml`, where the other defaults come from.
+- `sidecar_answers_file`: `.linkml/.copier-answers.yml`, where the other defaults come from, or `.copier-answers.yml` when linkml-project-copier made the repository's root.
 
 - `schema_path`: `.linkml/src/<slug>/schema/<slug>.yaml`, the sidecar's schema. A schema inside an installed package is written `pkg:<package>/<path>`.
 
