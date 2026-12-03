@@ -4,66 +4,56 @@
 [![Licence](https://img.shields.io/github/license/noelmcloughlin/linkmo?label=licence)](LICENSE)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/noelmcloughlin/linkmo/badge)](https://scorecard.dev/viewer/?uri=github.com/noelmcloughlin/linkmo)
 
-linkmo is a [copier](https://copier.readthedocs.io) template for a repository that holds a [LinkML](https://linkml.io) schema. It adds one folder to the repository, with a command line, an HTTP API, a browse database, schema pages and tests over the schema and its data. If you ask for it, the project also stores new records, validated against the schema, through a command, the API or a web form.
+linkmo is a [copier](https://copier.readthedocs.io) template for a repository with a [LinkML](https://linkml.io) schema. It adds one folder with a command line, an HTTP API, a browse database, schema pages and tests over the schema and its data. It can also store new records, checked against the schema, through the command line, the API or a web form.
 
-The command line and the API are built from the schema each time they start, so a slot added to the schema is a filter at the next start.
+The command line and the API are built from the schema at each start, so a new slot is a filter at the next run.
 
-This page follows one repository from start to finish. Its schema is called `pets` and is kept in `model/pets.yaml`.
+This page follows one repository whose `pets` schema is a [linkml-project-copier](https://github.com/linkml/linkml-project-copier) project in `.linkml/`, so the schema is `.linkml/src/pets/schema/pets.yaml`.
 
 ## What you need
 
-- A repository with a LinkML schema in it. Any layout works: a single schema file in a folder of your own, or a project that [linkml-project-copier](https://github.com/linkml/linkml-project-copier) made.
-
-- [copier](https://copier.readthedocs.io) 9.4 or later, [uv](https://docs.astral.sh/uv/) and [just](https://just.systems).
-
-Records are optional. A project with no data yet answers every question with no records.
+A repository with a LinkML schema, [copier](https://copier.readthedocs.io) 9.4 or later, [uv](https://docs.astral.sh/uv/) and [just](https://just.systems). Records are optional. With none yet, every question returns no records.
 
 ## 1. Apply the template
 
-From the root of your repository, name the schema:
+From the root of the repository:
 
 ```bash
-copier copy --trust -d schema_path=model/pets.yaml gh:noelmcloughlin/linkmo .
+copier copy --trust gh:noelmcloughlin/linkmo .
 ```
 
-Copier asks [the other questions](#the-questions) and offers a default for each. Add `--defaults` to take them all. In a repository that linkml-project-copier made, leave `schema_path` out, as [that section](#in-a-linkml-project-copier-repository) describes.
+linkmo reads the LinkML project's answers in `.linkml/.copier-answers.yml`, or in `.copier-answers.yml` at the root, and takes the project's name, schema and datamodel from them. With a schema file anywhere else, name it with `-d schema_path=model/pets.yaml`.
 
-Copier takes the latest release, and `--vcs-ref v0.3.1` pins one. It needs `--trust` for one step, which writes the Python datamodel when it is missing.
+Copier asks [the other questions](#the-questions), and `--defaults` takes every default. It takes the latest release, and `--vcs-ref v0.4.0` pins one. `--trust` lets it write the datamodel when it is missing.
 
-The copy writes three things. Commit them:
+Commit whatever the copy writes.
 
-- `pets-linkmo/`, the project. The schema file's name gives the folder its name.
+- `pets-linkmo/`, the project, named after the schema.
 
-- `.copier-answers.linkmo.yml`, your answers, which a later update reads.
+- `.copier-answers.linkmo.yml`, your answers.
 
-- `pets-linkmo/src/pets_linkmo/pets_pydantic.py`, the datamodel that gen-pydantic makes from the schema. The copy writes it when it finds gen-pydantic. Otherwise it says so, and the next step writes it.
+- The datamodel, `.linkml/src/pets/datamodel/pets_pydantic.py`, if it was missing. If LinkML is missing, step 2 creates it.
 
 ## 2. Install and run
-
-The project's recipes run with just, inside its folder:
 
 ```bash
 cd pets-linkmo
 just install          # uv sync, once
-just gen-datamodel    # only when the copy found no gen-pydantic: uv fetches linkml
+just gen-datamodel    # optional if datamodel is missing
 just test
 just cli --help       # the command line
 just serve            # the API, on http://localhost:8000/docs
 ```
 
-From the root of the repository the same recipes run as `just --justfile pets-linkmo/justfile <recipe>`. `just --list` shows them all.
+From the root, run `just --justfile pets-linkmo/justfile <recipe>`. `just --list` shows them all.
 
 ## 3. Add records
 
-The project reads the YAML files under `data/` at the root of the repository, and a `data_path` answer names another folder. Each file is one of two kinds:
+The project reads the YAML files under `data/` at the root, or the folder the `data_path` answer names. A class-named file, such as `Dog-rex.yaml`, holds one record of that class or a list of. Any other file holds the schema's `tree_root` class, whose multivalued slots list the records, such as `animals:` and `people:`.
 
-- A file named after a class, a dash and anything, such as `Dog-rex.yaml`, holds one record of that class, or a list of them.
+Two records with one identifier are one record when one's class is the other's or above it, so a second file can add to a record. A record the datamodel rejects is left out and reported under `validation_errors`.
 
-- Any other file holds an instance of the schema's `tree_root` class: the container whose multivalued slots list the records, such as `animals:` and `people:`.
-
-Two records with one identifier are one record when one's class is the other's or above it, so a second file can add to a record. A record the datamodel rejects is left out, and each listing reports it under `validation_errors`.
-
-The records can come from code instead. Answer `data_source` with `python` and `data_object` with `module:attribute`, an object that has `query(class_name, **filters)`.
+To read records from code, answer `data_source` with `python` and `data_object` with `module:attribute`, an object with `query(class_name, **filters)`.
 
 ## 4. Ask questions
 
@@ -75,25 +65,25 @@ just cli animal --mode api               # ask the running server
 curl 'localhost:8000/animal?species=dog'
 ```
 
-- Each exposed class is one command and one endpoint. Each slot is one option and one query parameter, named as a record holds the slot: by its alias when it has one. An enum slot offers its values, and a boolean slot is `--name` or `--no-name`.
+- Each exposed class is a command and an endpoint. Each slot is an option and a query parameter, under its alias if it has one. An enum slot offers its values, and a boolean slot is `--name` or `--no-name`.
 
-- Both answer with the same JSON: `{"items", "count", "validation_errors"}` for a listing and `{"item"}` for one record. On a terminal the command line indents it.
+- Both answer with the same JSON: `{"items", "count", "validation_errors"}` for a listing and `{"item"}` for one record.
 
-- The API publishes its OpenAPI 3.1 contract at `/openapi.json`, with pages to read it at `/docs`, `/redoc` and `/scalar`.
+- The API publishes its OpenAPI 3.1 contract at `/openapi.json`, with pages at `/docs`, `/redoc` and `/scalar`.
 
 After `just install`, `uv run pets animal` runs the command by its own name.
 
 ## 5. Choose what is exposed
 
-Until you say otherwise, the exposed classes are the ones the `tree_root` class lists, or every concrete class when the schema has no such class. `just exposure` prints them in the format of `exposure.yaml`. Copy the list into that file to choose the classes, their paths and their labels.
+By default the exposed classes are the ones the `tree_root` class lists, or every concrete class if there is none. `just exposure` prints them; copy the list into `exposure.yaml` to choose classes, paths and labels.
 
-`exposure.yaml` also binds your own operations to paths. Each is a function in `src/pets_linkmo/hand.py`, and the project starts with one, `summary`, which counts the records of each class.
+`exposure.yaml` also binds your own operations to paths. Each is a function in `src/pets_linkmo/hand.py`, which starts with `summary`, a count of each class's records.
 
-`tests/expected_counts.yaml` lists questions and the number of records each must return. Fill it in as your data settles, and `just test` holds the data to it.
+`tests/expected_counts.yaml` lists questions and how many records each returns. Fill it in as your data settles.
 
 ## 6. Store new records
 
-Answer `writable` with `true`: at the first copy with `-d writable=true`, or later by adding that to the `copier update` of [step 8](#8-keep-it-current). Each exposed class that has an identifier then stores new records through a command and a POST:
+Answer `writable` with `true`, with `-d writable=true` at the copy or at an [update](#8-keep-it-current). Each exposed class with an identifier then stores records:
 
 ```bash
 just cli add animal --id fido --name Fido --species dog --friends rex
@@ -101,120 +91,84 @@ just cli add animal --from-file fido.yaml
 curl -X POST localhost:8000/animal -H "X-API-Key: $PETS_LINKMO_API_KEY" --json '{"id": "fido", "species": "dog"}'
 ```
 
-- The datamodel validates the record as it validates one read from a file. A missing required slot, a value outside an enum, a broken pattern and an unknown key are refused. A record whose designator names a class below the command's is stored as that class.
+- The datamodel checks the record as it checks one read from a file. A record is refused when its identifier is taken, or when a reference names no record of an exposed class.
 
-- A record is refused when a record of its class has its identifier already. A reference is refused when it names no record the data holds, if the class it refers to is exposed.
+- The record goes to the data folder as a new `<Class>-<identifier>.yaml`, so git keeps the history. A Python data source stores it through its own `create(class_name, record)`. The answer is `{"item", "stored"}`.
 
-- The record goes to the data folder as `<Class>-<identifier>.yaml`, a new file every time, so git keeps the history. A Python data source stores it through its own `create(class_name, record)`.
+- A POST needs the key in `PETS_LINKMO_API_KEY`, sent as `X-API-Key`. With no key set, every POST is refused unless `PETS_LINKMO_ALLOW_UNAUTHENTICATED_WRITES=1`, which is for a trusted network. The command line writes the file itself and needs no key.
 
-- The answer is `{"item", "stored"}`: the record as the datamodel read it, and where it went.
-
-- A POST needs the key in `<PREFIX>_API_KEY`, given in the `X-API-Key` header. The prefix is the package's name in capitals, here `PETS_LINKMO`. While no key is set every POST is refused, unless `<PREFIX>_ALLOW_UNAUTHENTICATED_WRITES=1`, which is for a trusted network. The command line writes the file itself and needs no key. With `--mode api` it sends the key.
-
-- A running server shows a record it stored at once. A file another process wrote shows after a restart.
+- A running server shows the records it stored at once, and files from elsewhere after a restart.
 
 ### A web form
 
-`/forms/index.json` lists the classes that store records, and `/forms/<command>.json` is a form for one of them. It is plain JSON Schema that any form library can draw, with the slots in the order a person fills them in. Each reference offers the identifiers the data holds.
-
-Answer `form_page` with `true`, and `http://localhost:8000/forms` is a page that draws those forms, lists each class's records and stores what you enter. It is one HTML file with no build step. It loads [json-editor](https://github.com/json-editor/json-editor) from the jsDelivr CDN, so the page needs the network.
+`/forms/<command>.json` is a JSON Schema form for each class that stores records, listed at `/forms/index.json`. Answer `form_page` with `true`, and `http://localhost:8000/forms` draws those forms, lists the records and stores what you enter. The page loads [json-editor](https://github.com/json-editor/json-editor) from the jsDelivr CDN, so it needs the network.
 
 ## 7. Browse and publish
 
-- `just browse` builds a SQLite database of the records with LinkML's gen-sqltables and serves it with [Datasette](https://datasette.io) on `http://127.0.0.1:8001`, with full-text search. `just build-browse` builds it without serving.
+- `just browse` serves the records in [Datasette](https://datasette.io) on `http://127.0.0.1:8001`, with full-text search. `just build-browse` only builds the database.
 
-- `just gen-doc` writes the schema's pages to `docs/elements` with LinkML's gen-doc. Each class page shows an example record from your data.
+- `just gen-doc` writes the schema's pages to `docs/elements`, each class with an example record from your data.
 
-- `just gen-openapi` writes the API's contract to a file, and `just gen-ui-config` writes the list of exposed classes that a web UI of your own can read.
+- `just gen-openapi` writes the API's contract to a file, and `just gen-ui-config` the list of exposed classes for a web UI of your own.
 
-- `just validate-sssom` checks each `mappings/*.sssom.tsv` file with sssom-py.
+- `just validate-sssom` checks each `mappings/*.sssom.tsv` file.
 
 ## 8. Keep it current
 
-When the schema changes, run `just gen-datamodel` and `just test`, and commit the datamodel. The new slots are filters at the next start.
-
-When linkmo has a new release, update from the root of the repository, with everything committed:
+When the schema changes, run `just gen-datamodel` and `just test`, and commit the datamodel. For a new linkmo release, update from the root, with everything committed:
 
 ```bash
 copier update -a .copier-answers.linkmo.yml --trust
 ```
 
-The update leaves the files that are yours as they are:
+Without `-a`, copier would update the LinkML project instead. The update keeps the files that are yours: `exposure.yaml`, `src/pets_linkmo/hand.py`, `tests/test_hand.py`, `tests/expected_counts.yaml`, `project.justfile` for your own recipes, and the project's `README.md`.
 
-- `exposure.yaml`. Beside the classes and your operations, it can add parameters that a Python data source understands. An added parameter asks a question of its own, so with the identifier the answer is a listing, unless its definition says `x-linkmo-filter: true`. A parameter of your own operation marked `x-linkmo-argument: true` is its command's argument.
-
-- `src/<package>/hand.py` and `tests/test_hand.py`, your operations and their tests.
-
-- `tests/expected_counts.yaml`, `project.justfile` for recipes of your own, and the project's `README.md`.
-
-## In a linkml-project-copier repository
-
-linkml-project-copier is the LinkML community's project template. It keeps the schema in `src/<name>/schema/<name>.yaml` and records its answers in `.copier-answers.yml`. In such a repository, run the copy with no `schema_path`:
-
-```bash
-copier copy --trust gh:noelmcloughlin/linkmo .
-```
-
-- linkmo finds the answers file at the root of the repository, or in `.linkml/` for a repository that keeps its LinkML project in that folder. It takes the project's name, its schema and its datamodel from there. `-d sidecar_answers_file=<path>` names an answers file anywhere else.
-
-- The project imports the LinkML project's own datamodel, `src/<name>/datamodel/<name>_pydantic.py`. When it is missing, the copy writes it and the dataclasses module beside it, as that project's own `just gen-python` does, and writes nothing else there.
-
-- Each template is updated on its own and runs only its own migrations. `copier update` with `-a .copier-answers.linkmo.yml` updates linkmo. Without `-a`, copier reads `.copier-answers.yml` at the root, which is the LinkML project's.
+In `exposure.yaml` you can also add parameters that a Python data source understands. An added parameter asks a question of its own, so with an identifier the answer is a listing, unless it says `x-linkmo-filter: true`. A parameter of your own operation marked `x-linkmo-argument: true` is its command's argument.
 
 ## The questions
 
-- `sidecar_answers_file`: the answers file of a linkml-project-copier project, when the repository has one. The default finds it in `.linkml/` or at the root.
+- `sidecar_answers_file`: the LinkML project's answers file, found in `.linkml/` or at the root. Give `-d sidecar_answers_file=<path>` for one elsewhere.
 
-- `schema_path`: the schema, as a path from the root of the repository. A schema inside an installed package is written `pkg:<package>/<path>`.
+- `schema_path`: the schema, from the root, or `pkg:<package>/<path>` inside an installed package.
 
-- `project_slug`: the LinkML project's name, else the schema file's name. It names the folder, the package and the command.
+- `project_slug`: the LinkML project's name, else the schema file's. It names the folder, the package and the command.
 
-- `linkmo_dir`: `<slug>-linkmo`, the project's folder.
+- `linkmo_dir`, `python_package`: `<slug>-linkmo` and `<slug>_linkmo`.
 
-- `python_package`: `<slug>_linkmo`.
+- `datamodel_module`: the LinkML project's `<slug>.datamodel.<slug>_pydantic`, else `<package>.<slug>_pydantic`, or any installed module.
 
-- `datamodel_module`: `<package>.<slug>_pydantic`, inside the project. In a linkml-project-copier repository it is that project's `<slug>.datamodel.<slug>_pydantic`. Any installed module can be named instead.
-
-- `root_class`: empty, which means the class the schema marks `tree_root`.
+- `root_class`: empty for the class the schema marks `tree_root`.
 
 - `exposure_file`: `exposure.yaml`.
 
-- `data_source`: `yaml`, a folder of YAML files read through the datamodel, or `python`, an object with `query(class_name, **filters)`.
+- `data_source`: `yaml` or `python`. With `yaml`, `data_path` is `data` or `pkg:<package>/<path>`. With `python`, `data_object` is `module:attribute`, and a class or function found there is called once.
 
-- `data_path` for `yaml`: `data`, from the root of the repository, or `pkg:<package>/<path>`.
+- `writable` and `form_page`: `false`. `writable` is not asked for a `pkg:` data folder, which the project cannot write to.
 
-- `data_object` for `python`: `module:attribute`. A class or function found there is called once. The root of the repository is on the path last, so the object may live in your own code.
+- `requirements`, when a path starts with `pkg:`: the package's name with dashes, such as `[ai-atlas-nexus]`. Answer `[]` to use an environment that has it, with `LINKMO_PYTHON` set to its Python.
 
-- `writable`: `false`. Answer `true` to [store new records](#6-store-new-records). It is not asked for a `pkg:` data folder, which the project cannot write to.
-
-- `form_page` for a writable project: `false`. Answer `true` to serve the [web form](#a-web-form).
-
-- `requirements` when a path starts with `pkg:`: the package's name with dashes, such as `[ai-atlas-nexus]`. The list joins the project's dependencies. Answer `[]` to run the project on an environment that has the package already, with `LINKMO_PYTHON` set to its Python.
-
-- `cli_framework`: `click`, the only choice in this version.
-
-- `api`: `fastapi`, the only choice in this version.
+- `cli_framework` and `api`: `click` and `fastapi`, the only choices for now.
 
 - `command_name`: the slug with dashes.
 
-- `env_prefix`: the package's name in capitals, which starts each setting's environment variable, as in `PETS_LINKMO_DATA`. Choose another when the repository already has variables that start with it.
+- `env_prefix`: the package's name in capitals, as in `PETS_LINKMO_DATA`.
 
-- `openapi_file` and `entities_file`: `<slug>-linkmo/docs/openapi.json` and `<slug>-linkmo/ui/entities.json`, from the root of the repository, where `gen-openapi` and `gen-ui-config` write and the tests look.
+- `openapi_file` and `entities_file`: `<slug>-linkmo/docs/openapi.json` and `<slug>-linkmo/ui/entities.json`, where `gen-openapi` and `gen-ui-config` write.
 
 ## What the tests hold
 
-The command line and the API have the same parameters and give the same answers. Every slot is a parameter. The count table holds. The published files are current. The browse database and the examples follow the data. A writable project stores a record through both the command line and the API.
+The command line and the API have the same parameters and answers. Every slot is a parameter, the count table holds, the published files are current, and the browse database and examples follow the data. A writable project stores a record through both.
 
 ## Not in this version
 
-- typer for the command line and connexion for the API. Each question keeps one choice until another exists.
+- typer for the command line and connexion for the API.
 
 - A linkml-store database as a data source.
 
-- Publishing the contract with LinkML's gen-openapi, which has no console script yet. Until it has one, the `gen-openapi` recipe publishes FastAPI's document.
+- Publishing the contract with LinkML's gen-openapi, which has no console script yet. The `gen-openapi` recipe publishes FastAPI's document.
 
-- Path parameters in hand-written operations, and paging in listings.
+- Path parameters in your own operations, and paging in listings.
 
-- Replacing or deleting a stored record, and storing a record of a class with no identifier. Edit the file.
+- Replacing or deleting a stored record, or storing one with no identifier. Edit the file.
 
-[CONTRIBUTING.md](CONTRIBUTING.md) covers work on the template itself, and [SECURITY.md](SECURITY.md) how to report a vulnerability.
+[CONTRIBUTING.md](CONTRIBUTING.md) covers work on the template, and [SECURITY.md](SECURITY.md) how to report a vulnerability.
