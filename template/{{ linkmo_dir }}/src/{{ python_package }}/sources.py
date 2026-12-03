@@ -41,7 +41,15 @@ from pydantic import BaseModel, ValidationError
 
 from . import settings
 from .datamodel import model
-from .schema import collection_slots, designator_slot, identifier_slot, root_class, schema_view, subclasses
+from .schema import (
+    collection_slots,
+    designator_slot,
+    identifier_slot,
+    root_class,
+    schema_view,
+    slot_key,
+    subclasses,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -102,7 +110,7 @@ def matches(record: Any, name: str, value: Any) -> bool:
 
 
 def check_filters(class_name: str, filters: dict[str, Any]) -> None:
-    slots = {s.name for s in schema_view().class_induced_slots(class_name)}
+    slots = {slot_key(s) for s in schema_view().class_induced_slots(class_name)}
     unknown = sorted(set(filters) - slots)
     if unknown:
         raise UnknownFilter(f"{class_name} has no slot named {', '.join(unknown)}")
@@ -187,7 +195,7 @@ class YamlDirectory:
                         self.errors["*"].append(f"{path.name}: expected a mapping of {root}, read {instance!r}")
                         continue
                     for slot in collection_slots(view, root):
-                        value = instance.get(slot.name)
+                        value = instance.get(slot_key(slot))
                         if isinstance(value, dict):
                             # A collection inlined as a dictionary is keyed by identifier.
                             key_slot = identifier_slot(view, slot.range) or "id"

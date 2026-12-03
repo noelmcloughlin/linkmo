@@ -41,6 +41,7 @@ from linkml_runtime.linkml_model import SchemaDefinition
 from linkml_runtime.utils.schemaview import SchemaView
 
 from . import settings
+from .schema import identifier_slot, slot_key
 
 DATA_DIR = settings.PROJECT_DIR / "browse"
 DDL_FILE = "schema.sql"
@@ -193,19 +194,19 @@ def table_plan(view: SchemaView, tables: dict[str, list[str]], table: str, key: 
     columns = set(tables[table])
     plan: dict[str, Target] = {}
     for slot in view.class_induced_slots(table):
-        name = slot.alias or slot.name
+        name = slot_key(slot)
         if name in columns:
-            plan[slot.name] = Target(table, name)
+            plan[name] = Target(table, name)
             continue
-        identifier = view.get_identifier_slot(slot.range) if slot.range in classes else None
-        if identifier is not None and f"{name}_{identifier.name}" in columns:
-            plan[slot.name] = Target(table, f"{name}_{identifier.name}")
+        identifier = identifier_slot(view, slot.range) if slot.range in classes else None
+        if identifier is not None and f"{name}_{identifier}" in columns:
+            plan[name] = Target(table, f"{name}_{identifier}")
             continue
         link = f"{table}_{slot.singular_name or name}"
         key_column = f"{table}_{key}"
         if link in tables and key_column in tables[link]:
             value_column = next(column for column in tables[link] if column != key_column)
-            plan[slot.name] = Target(link, value_column, key_column)
+            plan[name] = Target(link, value_column, key_column)
     return plan
 
 
@@ -240,17 +241,16 @@ def _insert(connection: sqlite3.Connection, table: str, columns: list[str], rows
 
 def _write_class(connection, view: SchemaView, tables, class_name: str, records: list[dict[str, Any]], report: LoadReport) -> None:
     """Write the records of one class to its table, its ancestors' tables and their link tables."""
-    key = view.get_identifier_slot(class_name)
+    key = identifier_slot(view, class_name)
     if key is None:
         report.unplaced[f"{class_name} (no identifier)"] += len(records)
         return
     for table in view.class_ancestors(class_name):
         if table not in tables:
             continue
-        table_key = view.get_identifier_slot(table)
-        if table_key is None or table_key.name != key.name:
+        if identifier_slot(view, table) != key:
             continue
-        plan = table_plan(view, tables, table, key.name)
+        plan = table_plan(view, tables, table, key)
         columns: dict[str, None] = {}
         values: list[dict[str, Any]] = []
         links: dict[str, list[tuple]] = {}
@@ -273,7 +273,7 @@ def _write_class(connection, view: SchemaView, tables, class_name: str, records:
                     if isinstance(item, dict):
                         report.unplaced[f"{class_name}.{name}"] += 1
                         continue
-                    links.setdefault(name, []).append((record[key.name], item))
+                    links.setdefault(name, []).append((record[key], item))
             values.append(row)
         names = list(columns)
         kept = _insert(connection, table, names, [tuple(r.get(n) for n in names) for r in values])
@@ -300,14 +300,14 @@ def load_rows(connection: sqlite3.Connection, view: SchemaView, rows: dict[str, 
 def text_columns(view: SchemaView, table: str, columns: list[str]) -> tuple[str | None, list[str]]:
     """The label column of a class table and the columns full-text search indexes."""
     label = description = None
-    slots = [s for s in view.class_induced_slots(table) if (s.alias or s.name) in columns and not s.multivalued]
+    slots = [s for s in view.class_induced_slots(table) if slot_key(s) in columns and not s.multivalued]
     for slot in slots:
         uri = view.get_uri(slot, expand=True)
         if label is None and uri in LABEL_URIS:
-            label = slot.alias or slot.name
+            label = slot_key(slot)
         elif description is None and uri in DESCRIPTION_URIS:
-            description = slot.alias or slot.name
-    names = {slot.alias or slot.name for slot in slots}
+            description = slot_key(slot)
+    names = {slot_key(slot) for slot in slots}
     label = label or next((n for n in LABEL_NAMES if n in names), None)
     description = description or next((n for n in DESCRIPTION_NAMES if n in names and n != label), None)
     return label, [column for column in (label, description) if column]
@@ -410,9 +410,9 @@ def database_metadata(connection: sqlite3.Connection, view: SchemaView, descript
     classes = view.all_classes()
     entries: dict[str, dict[str, Any]] = {}
     for table in sorted(t for t, count in counts.items() if count and t in classes):
-        slots = {slot.alias or slot.name: slot for slot in view.class_induced_slots(table)}
-        key = view.get_identifier_slot(table)
-        plan = table_plan(view, tables, table, key.name) if key else {}
+        slots = {slot_key(slot): slot for slot in view.class_induced_slots(table)}
+        key = identifier_slot(view, table)
+        plan = table_plan(view, tables, table, key) if key else {}
         own = {t.column: slots[t.column] for t in plan.values() if t.key_column is None and t.column in slots}
         entry: dict[str, Any] = {"description": plain(classes[table].description)}
         label, _ = text_columns(view, table, tables[table])

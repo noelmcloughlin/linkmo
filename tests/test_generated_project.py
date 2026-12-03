@@ -109,6 +109,7 @@ def test_the_browse_build_holds_every_record_in_its_tables(pets_project):
     result = h.run_just(pets_project, "build-browse")
     assert result.returncode == 0, result.stderr
     assert "refused" not in result.stdout and "do not exist" not in result.stdout
+    assert "with no column" not in result.stdout, result.stdout
     database = pets_project / "browse" / "pets.sqlite"
     metadata = h.yaml.safe_load((pets_project / "browse" / "metadata.yaml").read_text(encoding="utf-8"))
     with sqlite3.connect(database) as connection:
@@ -122,6 +123,8 @@ def test_the_browse_build_holds_every_record_in_its_tables(pets_project):
             """select id from "Animal" where rowid in (select rowid from "Animal_fts" where "Animal_fts" match 'whiskers')"""
         ).fetchall()
         assert found == [("whiskers",)]
+        # A slot with an alias is a column under its alias.
+        assert connection.execute("""select chip from "Animal" where id = 'rex'""").fetchone() == ("IE-0001",)
     tables = metadata["databases"]["pets"]["tables"]
     assert tables["Animal"]["label_column"] == "name"
     assert "species" in tables["Animal"]["facets"]

@@ -9,6 +9,7 @@ from __future__ import annotations
 from functools import lru_cache
 
 from linkml_runtime.linkml_model.meta import SlotDefinition
+from linkml_runtime.utils.formatutils import underscore
 from linkml_runtime.utils.schemaview import SchemaView
 
 from . import settings
@@ -46,14 +47,25 @@ def collection_slots(view: SchemaView, class_name: str) -> list[SlotDefinition]:
     return [s for s in view.class_induced_slots(class_name) if s.multivalued and s.range in classes]
 
 
+def slot_key(slot: SlotDefinition) -> str:
+    """The key a record holds a slot's value under, which is also the datamodel's field.
+
+    It is the slot's alias when it has one, else its name, with spaces as underscores. A
+    slot ``age_in_years`` with the alias ``age`` is the key ``age``, and ``has part`` is
+    ``has_part``. Both kernels name the slot's parameter by this key.
+    """
+    return underscore(slot.alias or slot.name)
+
+
 def identifier_slot(view: SchemaView, class_name: str) -> str | None:
+    """The key of the slot that identifies a record of the class, if the class has one."""
     slot = view.get_identifier_slot(class_name)
-    return slot.name if slot is not None else None
+    return slot_key(slot) if slot is not None else None
 
 
 def designator_slot(view: SchemaView, class_name: str) -> str | None:
-    """The slot whose value names a record's class, such as ``type``, if the class has one."""
-    return next((s.name for s in view.class_induced_slots(class_name) if s.designates_type), None)
+    """The key of the slot whose value names a record's class, such as ``type``, if the class has one."""
+    return next((slot_key(s) for s in view.class_induced_slots(class_name) if s.designates_type), None)
 
 
 def subclasses(view: SchemaView, class_name: str) -> list[str]:

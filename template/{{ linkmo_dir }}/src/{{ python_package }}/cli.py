@@ -148,7 +148,7 @@ def _print_version(ctx: click.Context, param: click.Parameter, value: bool) -> N
 
 def _option(parameter: Parameter, required: bool = False) -> click.Option:
     """One click option for one parameter, under the parameter's own name, so that the
-    command line spells a slot exactly as the schema and the API do."""
+    command line spells a slot exactly as the data and the API do."""
     kwargs: dict[str, Any] = {
         "help": parameter.description or f"Filter by {parameter.name}.",
         "required": required,

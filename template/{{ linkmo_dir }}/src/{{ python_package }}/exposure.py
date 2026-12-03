@@ -26,7 +26,7 @@ import yaml
 from linkml_runtime.utils.schemaview import SchemaView
 
 from . import settings
-from .schema import collection_slots, identifier_slot, root_class, schema_view
+from .schema import collection_slots, identifier_slot, root_class, schema_view, slot_key
 
 # LinkML types that are not strings, by the root of their typeof chain. Everything else,
 # including references to other classes, enums and dates, is passed as a string.
@@ -186,7 +186,7 @@ def _parameter_from_slot(view: SchemaView, slot) -> Parameter:
     elif slot.range in view.all_types():
         kind = _KIND_BY_TYPE.get(view.type_ancestors(slot.range)[-1], "string")
     return Parameter(
-        name=slot.name,
+        name=slot_key(slot),
         kind=kind,
         description=" ".join((slot.description or "").split()),
         choices=choices,

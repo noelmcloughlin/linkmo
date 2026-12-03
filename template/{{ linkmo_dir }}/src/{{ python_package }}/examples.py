@@ -19,6 +19,8 @@ from typing import Any
 import yaml
 from linkml_runtime.utils.schemaview import SchemaView
 
+from .schema import identifier_slot
+
 
 def example_file(class_name: str, identifier: str) -> str:
     """The file name gen-doc looks for: the class, a hyphen, then the identifier made safe.
@@ -37,17 +39,17 @@ def choose_examples(view: SchemaView, rows: dict[str, list[dict[str, Any]]]) -> 
         definition = view.get_class(class_name)
         if definition is None or definition.abstract or not rows[class_name]:
             continue
-        key = view.get_identifier_slot(class_name)
+        key = identifier_slot(view, class_name)
         records = rows[class_name]
         if key is not None:
-            records = sorted(records, key=lambda record: str(record.get(key.name, "")))
+            records = sorted(records, key=lambda record: str(record.get(key, "")))
         examples[class_name] = records[0]
     return examples
 
 
 def identifier_of(view: SchemaView, class_name: str, record: dict[str, Any]) -> str:
-    key = view.get_identifier_slot(class_name)
-    return str(record.get(key.name)) if key is not None and key.name in record else "001"
+    key = identifier_slot(view, class_name)
+    return str(record.get(key)) if key is not None and key in record else "001"
 
 
 def write_examples(view: SchemaView, examples: dict[str, dict[str, Any]], directory: Path) -> list[Path]:

@@ -6,6 +6,10 @@ A version is a git tag, which copier records in each host's `.copier-answers.lin
 
 ## [Unreleased]
 
+### Fixed
+
+- **A slot with an alias, or a space in its name, is a parameter under the key a record holds it by.** Its filter matched no record before, and the browse database left its values out.
+
 ## [0.3.1] - 2026-12-01
 
 ### Fixed

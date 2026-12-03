@@ -67,7 +67,7 @@ Defaults are read from the sidecar's answers where they exist.
 
 ## What you get
 
-- One command and one endpoint per exposed class, with one option and one query parameter per slot. An enum slot offers its values. A boolean slot is `--name` or `--no-name`. The identifier fetches one record.
+- One command and one endpoint per exposed class, with one option and one query parameter per slot, named as a record holds the slot: by its alias when it has one. An enum slot offers its values. A boolean slot is `--name` or `--no-name`. The identifier fetches one record.
 
 - The same JSON through both: `{"items", "count", "validation_errors"}` for a listing, `{"item"}` for one record. The command line reads the data in the process, or asks the server with `--mode api`, and indents the JSON on a terminal.
 
