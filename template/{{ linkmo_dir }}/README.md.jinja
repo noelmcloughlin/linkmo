@@ -10,7 +10,7 @@ The datamodel is `src/{{ datamodel_module | replace('.', '/') }}.py`, which gen-
 
 ## Use it
 
-From the host root:
+From the root of the repository:
 
 ```bash
 just --justfile {{ linkmo_dir }}/justfile install          # uv sync, once
@@ -45,4 +45,4 @@ The template created these files once and never overwrites them:
 - `tests/expected_counts.yaml` lists the questions your data must answer and how many records each returns.
 - `project.justfile` holds your own recipes.
 
-Everything else follows the template. Run `copier update -a .copier-answers.linkmo.yml --trust` from the host root to bring in a new version. It updates this template on its own{% if sidecar_found %} and does not touch the LinkML project{% endif %}.
+Everything else follows the template. Run `copier update -a .copier-answers.linkmo.yml --trust` from the root of the repository to bring in a new version. It updates this template on its own{% if sidecar_found %} and does not touch the LinkML project{% endif %}.

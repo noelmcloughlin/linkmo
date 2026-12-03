@@ -45,7 +45,7 @@ host_slug:
 schema_path:
   type: str
   help: |
-    Where is the LinkML schema? Give a path from the host root, or
+    Where is the LinkML schema? Give a path from the root of the repository, or
     pkg:<package>/<path> for a schema inside an installed package.
   default: >-
     {%- set slug = project_slug | default(_external_data.sidecar.project_slug | default(host_slug, true), true) -%}
@@ -58,9 +58,8 @@ schema_path:
 project_slug:
   type: str
   help: |
-    The schema's slug, which names the project's folder, its package and its command.
-    Beside a sidecar it is the sidecar's slug, which also names the schema file and the
-    datamodel module.
+    A short name for the schema, which names the project's folder, its package and its
+    command. In a linkml-project-copier repository it is that project's slug.
   # Without a sidecar the schema file's name gives the slug, and the host folder's name
   # does when the file's name gives none.
   default: >-
@@ -74,7 +73,7 @@ project_slug:
 
 linkmo_dir:
   type: str
-  help: The folder at the host root that will hold the generated project
+  help: The folder at the root of the repository that will hold the generated project
   default: "{{ project_slug | replace('_', '-') }}-linkmo"
   # The folder's name is also the generated distribution's name, which must start and
   # end with a letter or digit (PEP 508).
@@ -82,7 +81,7 @@ linkmo_dir:
     {% if not (linkmo_dir | regex_search('^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$', ignorecase=False)) %}
     One folder name: letters, digits, '.', '_' or '-', starting and ending with a letter or digit.
     {% elif linkmo_dir == sidecar_dir %}
-    The project cannot share the sidecar's folder.
+    The project cannot share the LinkML project's folder.
     {% endif %}
 
 python_package:
@@ -93,15 +92,16 @@ python_package:
     {% if not (python_package | regex_search('^[a-z_][a-z0-9_]*$', ignorecase=False)) %}
     A Python package name: lowercase letters, digits and '_'.
     {% elif python_package == project_slug %}
-    Use a name other than the schema's slug, which the sidecar's package already has.
+    Use a name other than the schema's slug, which the schema's own package may have.
     {% endif %}
 
 datamodel_module:
   type: str
   help: |
-    Which Python module does gen-pydantic make from the schema? The default is the
-    sidecar's own output or, without a sidecar, a module inside the project's package.
-    The copy step generates either when it is missing. An installed module is left alone.
+    Which Python module does gen-pydantic make from the schema? The default is a module
+    inside the project's package or, in a linkml-project-copier repository, that
+    project's own datamodel. The copy step generates either when it is missing. An
+    installed module is left alone.
   # A slug may carry a hyphen, which no module path can, so the default writes it as
   # an underscore.
   default: >-
@@ -140,7 +140,7 @@ data_source:
 
 data_path:
   type: str
-  help: The directory of YAML instance files, as a path from the host root or pkg:<package>/<path>
+  help: The directory of YAML instance files, as a path from the root of the repository or pkg:<package>/<path>
   default: data
   when: "{{ data_source == 'yaml' }}"
 
@@ -228,7 +228,7 @@ env_prefix:
   type: str
   help: |
     The prefix of the project's environment variables, as in <PREFIX>_DATA. Choose another
-    when the host already has variables that start with it.
+    when the repository already has variables that start with it.
   default: "{{ python_package | upper }}"
   validator: >-
     {% if not (env_prefix | regex_search('^[A-Z][A-Z0-9_]*$', ignorecase=False)) %}
@@ -237,12 +237,12 @@ env_prefix:
 
 openapi_file:
   type: str
-  help: Where `just gen-openapi` publishes the API's contract, as a path from the host root
+  help: Where `just gen-openapi` publishes the API's contract, as a path from the root of the repository
   default: "{{ linkmo_dir }}/docs/openapi.json"
 
 entities_file:
   type: str
-  help: Where `just gen-ui-config` writes a web UI's entity list, as a path from the host root
+  help: Where `just gen-ui-config` writes a web UI's entity list, as a path from the root of the repository
   default: "{{ linkmo_dir }}/ui/entities.json"
 
 # === Settings ===
@@ -282,7 +282,7 @@ _tasks:
 
 _message_after_copy: |
 
-  The project is in {{ linkmo_dir }}/. From the host root:
+  The project is in {{ linkmo_dir }}/. From the root of the repository:
 
     just --justfile {{ linkmo_dir }}/justfile install   # uv sync, once
     just --justfile {{ linkmo_dir }}/justfile test
@@ -293,5 +293,5 @@ _message_after_copy: |
   them, every class the root class collects is exposed. Fill in
   {{ linkmo_dir }}/tests/expected_counts.yaml as your data becomes stable.
 
-  Update this template on its own, from the host root:
+  Update this template on its own, from the root of the repository:
     copier update -a {{ _copier_conf.answers_file }} --trust
