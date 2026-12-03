@@ -143,7 +143,12 @@ def test_the_project_files(pets_host):
     assert '"SCHEMA", ".linkml/src/pets/schema/pets.yaml"' in settings
     assert '"OPENAPI", "pets-linkmo/docs/openapi.json"' in settings
     assert '"ENTITIES", "pets-linkmo/ui/entities.json"' in settings
-    assert "beside the LinkML sidecar in `.linkml/`" in (project / "README.md").read_text(encoding="utf-8")
+    readme = (project / "README.md").read_text(encoding="utf-8")
+    assert "beside the LinkML sidecar in `.linkml/`" in readme
+    # A project stores nothing until its owner answers that it does.
+    assert h.answers(host)["writable"] is False and "Storing records" not in readme
+    assert not (project / "tests" / "test_write.py").exists()
+    assert 'WRITABLE = _setting("WRITABLE", "false")' in settings
     # Nothing was written outside the project folder but the answers file.
     tracked = set(h.git(host, "ls-files").split())
     written = set(h.git(host, "ls-files", "--others", "--exclude-standard").split()) - tracked
@@ -177,6 +182,8 @@ def _render_packaged(tmp_path, name: str, data: dict) -> tuple:
 def test_a_pkg_path_makes_its_package_a_dependency(tmp_path):
     recorded, dependencies, readme = _render_packaged(tmp_path, "packaged", {"project_slug": "packaged"})
     assert recorded["requirements"] == ["zoo-data"]
+    # A packaged data directory cannot be written to, so the question is not asked.
+    assert "writable" not in recorded and "Storing records" not in readme
     assert dependencies[-1] == "zoo-data" and dependencies.count("zoo-data") == 1
     assert "which `just install` installs as `zoo-data`" in readme and "LINKMO_PYTHON" in readme
 

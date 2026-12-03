@@ -16,8 +16,9 @@ Copier needs `--trust` for one task, which runs only on the first copy. It runs 
 
 ## What a generated project exposes
 
-- The API has no authentication. `just serve` binds uvicorn to 127.0.0.1, and CORS admits only local development origins until `<PACKAGE>_CORS_ORIGINS` widens it, `<PACKAGE>` being the Python package's name in capitals.
-- The class endpoints only read. A hand-written operation does what its owner writes, through any method its `exposure.yaml` entry binds.
+- The API's GETs have no authentication. `just serve` binds uvicorn to 127.0.0.1, and CORS admits only local development origins until `<PACKAGE>_CORS_ORIGINS` widens it, `<PACKAGE>` being the Python package's name in capitals.
+- The class endpoints only read, unless the `writable` answer is `true`. Then each exposed class with an identifier has a POST, which validates one record and writes it to the data directory as a new file, never over an existing one. A POST needs the key in `<PACKAGE>_API_KEY`, sent in the `X-API-Key` header and compared in constant time. While no key is set every POST is refused, unless `<PACKAGE>_ALLOW_UNAUTHENTICATED_WRITES=1`.
+- A hand-written operation does what its owner writes, through any method its `exposure.yaml` entry binds.
 - The project imports what its answers name: the datamodel module and, for a `python` data source, the object `data_object` names. Both are the host's own code.
 - The `/scalar` page loads Scalar's script from jsDelivr at its latest version, without subresource integrity. `/docs` and `/redoc` are FastAPI's own pages.
 

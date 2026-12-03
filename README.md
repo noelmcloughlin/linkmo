@@ -63,6 +63,8 @@ Defaults are read from the sidecar's answers where they exist.
 
 - `data_object` for `python`: `module:attribute`. A class or function found there is called once. The host root is on the path last, so the object may live in the host's own code.
 
+- `writable`: `false`. Answer `true` to let the command line and the API [store new records](#storing-records). It is not asked for a `pkg:` data directory, which the project cannot write to.
+
 - `requirements` when a path starts with `pkg:`: the package's name with dashes, such as `[ai-atlas-nexus]`. The list joins the project's dependencies. Answer `[]` to run the project on an environment that has the package already, with `LINKMO_PYTHON` set to its Python.
 
 - `cli_framework`: `click`, the only choice in this version.
@@ -97,7 +99,29 @@ Defaults are read from the sidecar's answers where they exist.
 
   - `gen-datamodel` and `update-template`.
 
-- Tests: the command line and the API have the same parameters and give the same answers, every slot is a parameter, the count table holds, the published files are current, and the browse database and examples follow the data.
+- Tests: the command line and the API have the same parameters and give the same answers, every slot is a parameter, the count table holds, the published files are current, the browse database and examples follow the data, and a writable project stores a record through both.
+
+## Storing records
+
+A project whose `writable` answer is `true` stores new records of each exposed class that has an identifier, through a command and through a POST:
+
+```bash
+pets add dog --id fido --name Fido --species dog --friends rex
+pets add dog --from-file fido.yaml
+curl -X POST localhost:8000/dog -H "X-API-Key: $PETS_LINKMO_API_KEY" --json '{"id": "fido", "species": "dog"}'
+```
+
+- The datamodel validates the record as it validates one read from a file, so a missing required slot, a value outside an enum, a broken pattern and an unknown key are refused. A record whose designator names a class below the command's is stored as that class.
+
+- A record is refused when a record of its class has its identifier already. A reference is refused when it names no record the data holds, if the class it refers to is exposed.
+
+- A YAML data directory gets the record as `<Class>-<identifier>.yaml`, a new file every time, so git keeps the history. A Python data source stores it through its own `create(class_name, record)`.
+
+- The answer is `{"item", "stored"}`: the record as the datamodel read it, and where it went.
+
+- A POST needs the key in `<PREFIX>_API_KEY`, given in the `X-API-Key` header. While no key is set every POST is refused, unless `<PREFIX>_ALLOW_UNAUTHENTICATED_WRITES=1`, which is for a trusted network. The command line in local mode writes the file itself and needs no key. In API mode it sends the key.
+
+- A running server shows a record it stored at once. A file another process wrote shows after a restart.
 
 ## What is yours
 
@@ -130,5 +154,7 @@ Each template is updated separately and runs only its own migrations. Copier ref
 - Publishing the contract with LinkML's gen-openapi, which has no console script yet. Until it has one, the `gen-openapi` recipe publishes FastAPI's document.
 
 - Path parameters in hand-written operations, and paging in listings.
+
+- Replacing or deleting a stored record, and storing a record of a class with no identifier. Edit the file.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers work on the template itself, and [SECURITY.md](SECURITY.md) how to report a vulnerability.

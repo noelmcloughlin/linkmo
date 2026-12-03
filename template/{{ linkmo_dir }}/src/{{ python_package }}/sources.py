@@ -23,6 +23,12 @@ them. A record no model accepts is left out, and its error is kept for the listi
 
 ``ObjectSource`` wraps any object with a ``query(class_name, **filters)`` method and
 passes the question on unchanged, including the parameters the exposure file adds.
+
+A source may also store a new record, through ``create(class_name, record)``. The record
+is a plain dict that the datamodel has accepted, and ``class_name`` is its own class.
+``YamlDirectory`` writes it to a file of its own, ``<Class>-<identifier>.yaml``, which is
+the name it reads back as a record of that class. ``ObjectSource`` passes it to the
+object's own ``create``. Either refuses a record that exists already.
 """
 
 from __future__ import annotations
@@ -31,6 +37,8 @@ import datetime
 import importlib
 import inspect
 import logging
+import re
+import threading
 from collections import defaultdict
 from enum import Enum
 from functools import lru_cache
@@ -61,8 +69,22 @@ class UnknownFilter(ValueError):
     """A filter that names no slot of the class."""
 
 
+class RecordExists(ValueError):
+    """A new record whose identifier a record of its class already has."""
+
+
+class CannotStore(ValueError):
+    """A record the source has no way to store."""
+
+
 class Source(Protocol):
     def query(self, class_name: str, **filters: Any) -> list[Any]: ...
+
+
+def named_class(value: Any) -> str:
+    """The class a designator's value names. The value may be a class name, a CURIE or a
+    URI, and the local name decides."""
+    return str(value).replace("#", "/").replace(":", "/").rsplit("/", 1)[-1]
 
 
 def _plain(value: Any) -> Any:
@@ -117,7 +139,7 @@ def check_filters(class_name: str, filters: dict[str, Any]) -> None:
         raise UnknownFilter(f"{class_name} has no slot named {', '.join(unknown)}")
 
 
-def _describe(exc: Exception) -> str:
+def describe(exc: Exception) -> str:
     """A validation error on one line: each field with what was wrong with it."""
     if isinstance(exc, ValidationError):
         return "; ".join(
@@ -142,7 +164,11 @@ class YamlDirectory:
         self.directory = directory
         self.records: list[tuple[str, BaseModel]] = []
         self.errors: dict[str, list[str]] = defaultdict(list)
+        # The classes that hold each identifier, as text, whether or not the datamodel
+        # accepted the record. A new record is checked against them.
+        self.identified: dict[str, list[str]] = defaultdict(list)
         self.files = 0
+        self._writing = threading.Lock()
         if directory.is_dir():
             self._load()
         else:
@@ -214,6 +240,8 @@ class YamlDirectory:
                 for item in documents:
                     add(target, item)
 
+        for key, entries in keyed.items():
+            self.identified[str(key)] += [range_name for range_name, _ in entries]
         for range_name, data in [*(entry for entries in keyed.values() for entry in entries), *loose]:
             self._build(range_name, data)
         logger.info("Read %d records from %d files under %s", len(self.records), self.files, self.directory)
@@ -226,8 +254,7 @@ class YamlDirectory:
         designator = designator_slot(view, range_name)
         named = data.get(designator) if designator else None
         if named:
-            # A designator may hold a class name, a CURIE or a URI; the local name decides.
-            local = str(named).replace("#", "/").replace(":", "/").rsplit("/", 1)[-1]
+            local = named_class(named)
             if local not in classes:
                 # Keyed by the collection's class, so that its listing reports the record.
                 self.errors[range_name].append(
@@ -245,7 +272,7 @@ class YamlDirectory:
                 self.records.append((name, model(name)(**data)))
                 return
             except (ValidationError, TypeError, LookupError) as exc:
-                first_error = first_error or f"{name} {key}: {_describe(exc)}"
+                first_error = first_error or f"{name} {key}: {describe(exc)}"
         self.errors[candidates[0]].append(first_error or f"{range_name} {key}: no concrete class accepts it")
 
     def query(self, class_name: str, **filters: Any) -> list[BaseModel]:
@@ -259,6 +286,40 @@ class YamlDirectory:
 
     def errors_for(self, class_name: str) -> list[str]:
         return [e for name in subclasses(schema_view(), class_name) for e in self.errors.get(name, ())]
+
+    def create(self, class_name: str, record: dict[str, Any]) -> str:
+        """Write one new record to a file of its own and return the file's path.
+
+        A record exists already when a record of its class, of a class above it or of a
+        class below it has its identifier. Those are the records the directory would
+        merge it with when it reads the files again.
+        """
+        view = schema_view()
+        key_slot = identifier_slot(view, class_name)
+        if key_slot is None or record.get(key_slot) in (None, ""):
+            raise CannotStore(f"A {class_name} has no identifier to name its file by")
+        if "-" in class_name:
+            raise CannotStore(f"The name {class_name} has a hyphen, which ends the class in a file's name")
+        key = str(record[key_slot])
+        lineage = {*view.class_ancestors(class_name), *subclasses(view, class_name)}
+        stem = re.sub(r"[^A-Za-z0-9._-]+", "_", key).strip("._-") or "record"
+        with self._writing:
+            if lineage & set(self.identified.get(key, ())):
+                raise RecordExists(f"A {class_name} with the {key_slot} {key} exists already")
+            self.directory.mkdir(parents=True, exist_ok=True)
+            # Two identifiers can make one file name, as a:b and a_b do, so a taken name
+            # gets a number.
+            path = self.directory / f"{class_name}-{stem}.yaml"
+            number = 1
+            while path.exists():
+                number += 1
+                path = self.directory / f"{class_name}-{stem}-{number}.yaml"
+            with open(path, "x", encoding="utf-8") as handle:
+                yaml.safe_dump(record, handle, sort_keys=False, allow_unicode=True)
+            self.files += 1
+            self.identified[key].append(class_name)
+            self._build(class_name, dict(record))
+        return str(path)
 
 
 class ObjectSource:
@@ -282,6 +343,12 @@ class ObjectSource:
     def errors_for(self, class_name: str) -> list[str]:
         errors_for = getattr(self.obj, "errors_for", None)
         return list(errors_for(class_name)) if callable(errors_for) else []
+
+    def create(self, class_name: str, record: dict[str, Any]) -> Any:
+        create = getattr(self.obj, "create", None)
+        if not callable(create):
+            raise CannotStore(f"{type(self.obj).__name__} has no create(class_name, record) method")
+        return create(class_name, record)
 
 
 @lru_cache(maxsize=1)
@@ -310,7 +377,7 @@ def _own_class(view, record: Any, fallback: str) -> str:
     if isinstance(record, dict):
         designator = designator_slot(view, fallback)
         named = record.get(designator) if designator else None
-        local = str(named).replace("#", "/").replace(":", "/").rsplit("/", 1)[-1] if named else None
+        local = named_class(named) if named else None
         if local in classes:
             return local
     return fallback

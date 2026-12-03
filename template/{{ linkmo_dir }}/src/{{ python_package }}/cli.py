@@ -9,6 +9,11 @@ Every command runs in one of two modes. Local mode, the default, reads the data 
 process. API mode sends the same question to a running server and prints its answer.
 The default mode comes from ``<PREFIX>_MODE`` and the server from ``<PREFIX>_API_URL``,
 where the prefix is ``settings.ENV_PREFIX``.
+
+A writable project also has ``add``, with one command per exposed class that has an
+identifier, as in ``add dog --id rex --name Rex``. Each slot is an option that gives the
+slot's value, and ``--from-file`` reads the record from a YAML or JSON file. In API mode
+the record is sent to the class's POST with the key from ``<PREFIX>_API_KEY``.
 """
 
 from __future__ import annotations
@@ -24,6 +29,7 @@ from typing import Any
 from urllib import error as urlerror, parse, request as urlrequest
 
 import click
+import yaml
 
 from . import settings
 from .exposure import ExposedClass, Exposure, Parameter, load_exposure
@@ -209,6 +215,67 @@ def _class_command(exposed: ExposedClass) -> click.Command:
     return _command(target, help_text, params)
 
 
+# The option of an add command that names a file holding the record.
+FROM_FILE = "from_file"
+
+
+def _value_option(parameter: Parameter) -> click.Option:
+    """One option of an add command, which gives a slot's value. A multivalued slot takes
+    the option once per value, and a slot that holds whole records takes them as JSON."""
+    kwargs: dict[str, Any] = {"help": parameter.description or f"The record's {parameter.name}."}
+    declarations = [f"--{parameter.name}", parameter.python_name]
+    if parameter.inlined:
+        kwargs["type"] = _JsonValue()
+    elif parameter.kind == "boolean" and not parameter.multivalued:
+        declarations = [f"--{parameter.name}/--no-{parameter.name}", parameter.python_name]
+        kwargs["default"] = None
+    else:
+        kwargs["multiple"] = parameter.multivalued
+        if parameter.choices:
+            kwargs["type"] = click.Choice(parameter.choices)
+        else:
+            kwargs["type"] = {"integer": int, "number": float, "boolean": bool}.get(parameter.kind, str)
+    return click.Option(declarations, **kwargs)
+
+
+def _add_command(exposed: ExposedClass) -> click.Command:
+    """The command that stores one new record of an exposed class."""
+    slots = [p for p in exposed.parameters if p.slot]
+    params: list[click.Parameter] = [_value_option(p) for p in slots]
+    params.append(
+        click.Option(
+            ["--from-file", FROM_FILE],
+            type=click.File("r", encoding="utf-8"),
+            help="A YAML or JSON file that holds the record, or - for standard input. An option replaces its value.",
+        )
+    )
+    target = Target(
+        scope=exposed.scope,
+        path=exposed.path,
+        method="post",
+        operation_id=f"create_{exposed.operation_id}",
+        names={p.python_name: p.name for p in slots},
+        class_name=exposed.name,
+    )
+    help_text = f"Store a new {exposed.name}. The datamodel validates it first."
+    return _command(target, help_text, params)
+
+
+def _add_group(exposure: Exposure) -> click.Group | None:
+    """The add commands of a writable project, or None when it stores no records."""
+    commands = [_add_command(c) for c in exposure.classes.values() if c.identifier is not None]
+    if not settings.WRITABLE or not commands:
+        return None
+    group = click.Group(
+        name="add",
+        help="Store a new record, one command per class.",
+        context_settings={"help_option_names": ["-h", "--help"]},
+    )
+    for command in commands:
+        group.add_command(command)
+    return group
+
+
 def _overlay_parameter(definition: dict[str, Any]) -> Parameter:
     schema = definition.get("schema") or {}
     return Parameter(
@@ -308,6 +375,10 @@ def build_cli(exposure: Exposure | None = None) -> click.Group:
         callback=click.pass_context(_remember_shared),
         context_settings={"help_option_names": ["-h", "--help"]},
     )
+    # A class served at /add keeps its command, so the add group goes in first.
+    add = _add_group(exposure)
+    if add is not None:
+        group.add_command(add)
     for exposed in exposure.classes.values():
         group.add_command(_class_command(exposed))
     for path, methods in exposure.hand_paths.items():
@@ -336,8 +407,20 @@ def _settings(ctx: click.Context, values: dict[str, Any]) -> RunSettings:
 
 def _run(ctx: click.Context, target: Target, values: dict[str, Any]) -> None:
     run_settings = _settings(ctx, values)
-    # A parameter the user did not give is None and is not sent.
-    request = {target.names.get(k, k): v for k, v in values.items() if v is not None}
+    record_file = values.pop(FROM_FILE, None) if target.method == "post" and target.class_name else None
+    # A parameter the user did not give is None, or empty when it may be given many
+    # times, and is not sent.
+    request = {
+        target.names.get(k, k): list(v) if isinstance(v, tuple) else v
+        for k, v in values.items()
+        if v is not None and v != ()
+    }
+    if record_file is not None:
+        held = yaml.safe_load(record_file.read())
+        if not isinstance(held, dict):
+            display_error("Error", f"{record_file.name} does not hold one record, a mapping of its slots")
+            sys.exit(1)
+        request = held | request
     if run_settings.mode == "api":
         call_api_server(target, request, run_settings)
     else:
@@ -360,8 +443,12 @@ def call_api_server(target: Target, request: dict[str, Any], run_settings: RunSe
         if query:
             url = f"{url}?{query}"
     else:
-        data = json.dumps(request).encode("utf-8")
+        data = json.dumps(request, default=str).encode("utf-8")
         headers["Content-Type"] = "application/json"
+        key = os.environ.get(f"{settings.ENV_PREFIX}_API_KEY", "")
+        if key and target.class_name is not None:
+            # The key that a class's POST asks for. A hand operation sees no key.
+            headers[settings.WRITE_KEY_HEADER] = key
     call = urlrequest.Request(url, data=data, headers=headers, method=target.method.upper())
     try:
         with urlrequest.urlopen(call, timeout=run_settings.timeout) as response:
@@ -389,10 +476,12 @@ def call_local_handler(target: Target, request: dict[str, Any], run_settings: Ru
     through the function its operationId names, with the arguments it accepts."""
     from fastapi import HTTPException
 
-    from .handlers import QueryError, jsonable, query_class
+    from .handlers import QueryError, create_record, jsonable, query_class
 
     try:
-        if target.class_name is not None:
+        if target.class_name is not None and target.method == "post":
+            result = create_record(target.class_name, request)
+        elif target.class_name is not None:
             result = query_class(target.class_name, **request)
         else:
             settings.add_module_paths()

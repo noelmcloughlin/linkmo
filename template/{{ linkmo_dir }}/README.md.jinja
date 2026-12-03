@@ -25,7 +25,14 @@ A `pkg:` path is read from an installed package{% if requirements %}, which `jus
 {% endif %}
 A command lists the records of its class. Give an identifier to fetch one record, any option to filter, `--count` for the number only, and `--mode api` to ask a running server instead of reading the data in the process. The API answers `GET /<class>` with the same parameters and the same JSON, and publishes its contract at `/openapi.json`.
 
-## What is yours
+{% if writable %}## Storing records
+
+`{{ command_name }} add <class>` and `POST /<class>` store one new record of a class that has an identifier. Each slot is an option of the command, and `--from-file` reads the record from a YAML or JSON file. The datamodel validates the record first. A record whose identifier is taken is refused, and so is a reference to a record the data does not hold.
+{%- if data_source == 'yaml' %} The record goes to `{{ data_path }}/<Class>-<identifier>.yaml`, a new file every time, so commit it as you commit the rest of the data.{% endif %}
+
+A POST needs the key in `{{ env_prefix }}_API_KEY`, given in the `X-API-Key` header. While no key is set every POST is refused, unless `{{ env_prefix }}_ALLOW_UNAUTHENTICATED_WRITES=1`, which is for a trusted network. The command line in local mode needs no key.
+
+{% endif %}## What is yours
 
 The template created these files once and never overwrites them:
 

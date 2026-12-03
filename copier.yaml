@@ -146,6 +146,15 @@ data_object:
     Give the object as module:attribute, such as my_package.data:store.
     {% endif %}
 
+writable:
+  type: bool
+  help: |
+    May the command line and the API store new records? Each record is validated by the
+    datamodel first. A YAML data directory gets one file per record, and a Python
+    object stores a record through its own create(class_name, record).
+  default: false
+  when: "{{ data_source == 'python' or not data_path.startswith('pkg:') }}"
+
 requirements:
   type: yaml
   help: |

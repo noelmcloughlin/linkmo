@@ -1,7 +1,7 @@
 """The FastAPI application: the generated endpoints, CORS, caching and the probes.
 
-The class listings and the hand operations are registered from the exposure file when
-this module is imported. The records are read once at startup, so ``/ready`` answers 200
+The class listings, a writable project's POSTs and the hand operations are registered
+from the exposure file when this module is imported. The records are read once at startup, so ``/ready`` answers 200
 only when the data source has loaded. Run it with ``just serve``, or with uvicorn as
 ``<package>.server:app``.
 """
@@ -18,7 +18,12 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from . import settings
-from .api_kernel import publish_overlay, register_class_endpoints, register_hand_endpoints
+from .api_kernel import (
+    publish_overlay,
+    register_class_endpoints,
+    register_create_endpoints,
+    register_hand_endpoints,
+)
 from .cli import project_version
 from .exposure import load_exposure
 from .schema import schema_view
@@ -90,6 +95,7 @@ app.add_middleware(
 app.add_middleware(CacheControlMiddleware)
 
 register_class_endpoints(app)
+register_create_endpoints(app)
 register_hand_endpoints(app)
 publish_overlay(app)
 

@@ -61,6 +61,9 @@ class Parameter:
     choices: tuple[str, ...] = ()
     # A multivalued slot still takes one value: a record matches when its list holds it.
     multivalued: bool = False
+    # True for a slot that holds whole records of another class, not their identifiers. A
+    # new record gives such a value as JSON.
+    inlined: bool = False
     # True for a slot of the class, False for a parameter the exposure file adds.
     slot: bool = True
     # True for an added parameter that, like a slot, only chooses which records answer, so
@@ -191,6 +194,7 @@ def _parameter_from_slot(view: SchemaView, slot) -> Parameter:
         description=" ".join((slot.description or "").split()),
         choices=choices,
         multivalued=bool(slot.multivalued),
+        inlined=slot.range in view.all_classes() and bool(view.is_inlined(slot)),
     )
 
 

@@ -37,3 +37,9 @@ class PetsSource:
             person = next((p for p in self.data["people"] if p["id"] == adopted_by), {})
             records = [a for a in records if a["id"] in person.get("adopted", [])]
         return [r for r in records if all(_matches(r, k, v) for k, v in filters.items())]
+
+    def create(self, class_name: str, record: dict[str, Any]) -> str:
+        """Keep a new record for the life of the process, and say which list holds it."""
+        collection = {"Person": "people", "Shelter": "shelters"}.get(class_name, "animals")
+        self.data[collection].append(record)
+        return f"memory:{collection}"

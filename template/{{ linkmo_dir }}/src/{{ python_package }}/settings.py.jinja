@@ -41,6 +41,10 @@ EXPOSURE = _setting("EXPOSURE", "{{ exposure_file }}")
 DATA_SOURCE = _setting("DATA_SOURCE", "{{ data_source }}")
 # {{ env_prefix }}_DATA: the directory of instance files, or the object as module:attribute.
 DATA = _setting("DATA", "{{ data_path if data_source == 'yaml' else data_object }}")
+# {{ env_prefix }}_WRITABLE: "true" when the command line and the API may store new records.
+WRITABLE = _setting("WRITABLE", "{{ 'true' if writable else 'false' }}").strip().lower() in ("1", "true", "yes", "on")
+# The header in which a caller gives {{ env_prefix }}_API_KEY when it stores a record.
+WRITE_KEY_HEADER = "X-API-Key"
 # {{ env_prefix }}_OPENAPI: where `just gen-openapi` publishes the API's contract.
 OPENAPI = _setting("OPENAPI", "{{ openapi_file }}")
 # {{ env_prefix }}_ENTITIES: where `just gen-ui-config` writes a web UI's entity list.
