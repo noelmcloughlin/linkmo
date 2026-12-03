@@ -26,6 +26,8 @@ exclude_path = [
   "(^|/)\\.ruff_cache/",
   # The same files as .lokf/knowledge/, under the doorway link.
   "(^|/)knowledge_bundle/",
+  # The website's build output and its environment.
+  "(^|/)website/(dist|generated|resources|\\.venv)/",
 ]
 
 # github.com answers automated clients with 503 or 429 on a file page
