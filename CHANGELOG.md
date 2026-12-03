@@ -6,6 +6,8 @@ A version is a git tag, which copier records in each host's `.copier-answers.lin
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-03
+
 ### Added
 
 - **A LinkML project at the repository's root is found.** `sidecar_answers_file` defaults to `.copier-answers.yml` when linkml-project-copier wrote one there and no `.linkml/` project exists.
