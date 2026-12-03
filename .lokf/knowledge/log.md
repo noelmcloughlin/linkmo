@@ -2,6 +2,7 @@
 
 ## 2026-12-03
 
+* **Changed**: Exposure file, reworded to name the command line and the API in place of "kernels".
 * **Changed**: Pets fixture no longer claims the README's worked example follows it, which no source says.
 * **Changed**: linkml-project-copier now cites SECURITY.md, which says where its vulnerabilities are reported.
 * **Added**: linkmo copier template, derived from `copier.yaml`.
