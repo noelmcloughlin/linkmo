@@ -6,7 +6,7 @@ linkmo has two layers: the copier template in this repository, and the project i
 
 [copier.yaml](https://github.com/noelmcloughlin/linkmo/blob/main/copier.yaml) asks the questions and renders the `template/` folder into one folder at the root of your repository, `<slug>-linkmo/` by default.
 
-- **Answers.** Copier records them in `.copier-answers.linkmo.yml`, a file of its own, so the template updates apart from a linkml-project-copier project in the same repository. When that project's answers file exists, its slug, schema and datamodel are the defaults of the questions.
+- **Answers.** Copier records them in `.copier-answers.linkmo.yml`, a file of its own, so the template is updated separately from a linkml-project-copier project in the same repository. When that project's answers file exists, its slug, schema and datamodel are the defaults of the questions.
 - **Files you own.** Copier creates these once and never replaces them: the project's `README.md`, the exposure file, `project.justfile`, `src/<package>/hand.py`, `tests/expected_counts.yaml` and `tests/test_hand.py`. Every other file belongs to the template, and `copier update` rewrites it.
 - **The one task.** On the first copy only, `scripts/gen_datamodel.py --if-missing` writes the datamodel when it is missing. It installs nothing.
 - **Settings.** `src/<package>/settings.py` holds your answers: where the schema, the exposure file and the data are. An environment variable named beside each value replaces it for one run.
@@ -32,7 +32,7 @@ flowchart LR
 ### The schema and the exposure file
 
 - **`schema.py`** opens one `SchemaView` over the schema. Everything the project knows about a class comes from it: its slots, its identifier, its subclasses and the root class.
-- **`exposure.py`** joins the exposure file to the schema. The file names the exposed classes, their paths and labels, and the operations written by hand. The schema gives each class its slots, and each slot becomes one parameter. With no classes named, the exposed classes are those a collection slot of the root class holds, or every concrete class when there is no root. The command line and the API read neither the YAML nor `SchemaView` themselves.
+- **`exposure.py`** joins the exposure file to the schema. The file names the exposed classes, their paths and labels, and the operations written by hand. The schema gives each class its slots, and each slot becomes one parameter. With no classes named, the exposed classes are those a collection slot of the root class holds, or every concrete class when there is no root. So the command line and the API never read YAML or open `SchemaView` themselves.
 
 The exposure file follows the configuration proposed for LinkML's gen-openapi in [linkml/linkml#3871](https://github.com/linkml/linkml/issues/3871): `expose.classes`, `exclude.classes`, and an `overlay` merged into the OpenAPI document.
 

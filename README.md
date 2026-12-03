@@ -39,11 +39,11 @@ From the root, run `just --justfile pets-linkmo/justfile <recipe>`. `just --list
 
 ## 3. Add records
 
-The project reads the YAML files under `data/` at the root, or the folder the `data_path` answer names. A class-named file, such as `Dog-rex.yaml`, holds one record of that class or a list of. Any other file holds the schema's `tree_root` class, whose multivalued slots list the records, such as `animals:` and `people:`.
+The project reads the YAML files under `data/` at the root, or the folder the `data_path` answer names. A class-named file, such as `Dog-rex.yaml`, holds one record of that class or a list of them. Any other file holds an instance of the schema's `tree_root` class, whose multivalued slots list the records, such as `animals:` and `people:`.
 
-Two records with one identifier are one record when one's class is the other's or above it, so a second file can add to a record. A record the datamodel rejects is left out and reported under `validation_errors`.
+Two records with the same identifier are merged when one record's class is the other's class or an ancestor of it, so a second file can add to a record. A record the datamodel rejects is left out and reported under `validation_errors`.
 
-To read records from code, answer `data_source` with `python` and `data_object` with `module:attribute`, an object with `query(class_name, **filters)`.
+To read records from code, answer `data_source` with `python`, and `data_object` with `module:attribute`, which names an object that has `query(class_name, **filters)`.
 
 ## 4. Ask questions
 
@@ -57,7 +57,7 @@ curl 'localhost:8000/animal?species=dog'
 
 - Each exposed class is a command and an endpoint. Each slot is an option and a query parameter, under its alias if it has one. An enum slot offers its values, and a boolean slot is `--name` or `--no-name`.
 
-- Both answer with the same JSON: `{"items", "count", "validation_errors"}` for a listing and `{"item"}` for one record.
+- The command line and the API answer with the same JSON: `{"items", "count", "validation_errors"}` for a listing and `{"item"}` for one record.
 
 - The API publishes its OpenAPI 3.1 contract at `/openapi.json`, with pages at `/docs`, `/redoc` and `/scalar`.
 
@@ -65,11 +65,13 @@ After `just install`, `uv run pets animal` runs the command by its own name.
 
 ## 5. Choose what is exposed
 
-By default the exposed classes are the ones the `tree_root` class lists, or every concrete class if there is none. `just exposure` prints them; copy the list into `exposure.yaml` to choose classes, paths and labels.
+By default the exposed classes are the ones the `tree_root` class lists, or every concrete class if there is none. `just exposure` prints them. Copy the list into `exposure.yaml` to choose classes, paths and labels.
 
 `exposure.yaml` also binds your own operations to paths. Each is a function in `src/pets_linkmo/hand.py`, which starts with `summary`, a count of each class's records.
 
-`tests/expected_counts.yaml` lists questions and how many records each returns. Fill it in as your data settles.
+In `exposure.yaml` you can also add parameters that a Python data source understands. An added parameter asks a question of its own. So a request that gives an identifier and an added parameter is answered with a listing, unless the parameter says `x-linkmo-filter: true`. When a parameter of your own operation is marked `x-linkmo-argument: true`, the command line takes it as the command's argument.
+
+`tests/expected_counts.yaml`, the count table, lists questions and how many records each returns. Fill it in as your data becomes stable.
 
 ## 6. Store new records
 
@@ -83,11 +85,11 @@ curl -X POST localhost:8000/animal -H "X-API-Key: $PETS_LINKMO_API_KEY" --json '
 
 - The datamodel checks the record as it checks one read from a file. A record is refused when its identifier is taken, or when a reference names no record of an exposed class.
 
-- The record goes to the data folder as a new `<Class>-<identifier>.yaml`, so git keeps the history. A Python data source stores it through its own `create(class_name, record)`. The answer is `{"item", "stored"}`.
+- The record is written to the data folder as a new file, `<Class>-<identifier>.yaml`, so git keeps the history. A Python data source stores it through its own `create(class_name, record)`. The answer is `{"item", "stored"}`.
 
 - A POST needs the key in `PETS_LINKMO_API_KEY`, sent as `X-API-Key`. With no key set, every POST is refused unless `PETS_LINKMO_ALLOW_UNAUTHENTICATED_WRITES=1`, which is for a trusted network. The command line writes the file itself and needs no key.
 
-- A running server shows the records it stored at once, and files from elsewhere after a restart.
+- A running server shows a record it stored straight away. It shows a file added another way after a restart.
 
 ### A web form
 
@@ -99,7 +101,7 @@ curl -X POST localhost:8000/animal -H "X-API-Key: $PETS_LINKMO_API_KEY" --json '
 
 - `just gen-doc` writes the schema's pages to `docs/elements`, each class with an example record from your data.
 
-- `just gen-openapi` writes the API's contract to a file, and `just gen-ui-config` the list of exposed classes for a web UI of your own.
+- `just gen-openapi` writes the API's contract to a file, and `just gen-ui-config` writes the list of exposed classes for a web UI of your own.
 
 - `just validate-sssom` checks each `mappings/*.sssom.tsv` file.
 
@@ -113,9 +115,9 @@ copier update -a .copier-answers.linkmo.yml --trust
 
 Without `-a`, copier would update the LinkML project instead. The update keeps the files that are yours: `exposure.yaml`, `src/pets_linkmo/hand.py`, `tests/test_hand.py`, `tests/expected_counts.yaml`, `project.justfile` for your own recipes, and the project's `README.md`.
 
-In `exposure.yaml` you can also add parameters that a Python data source understands. An added parameter asks a question of its own, so with an identifier the answer is a listing, unless it says `x-linkmo-filter: true`. A parameter of your own operation marked `x-linkmo-argument: true` is its command's argument.
-
 ## The questions
+
+Each item names a question, then gives its default or what the answer holds.
 
 - `sidecar_answers_file`: the LinkML project's answers file, found in `.linkml/` or at the root. Give `-d sidecar_answers_file=<path>` for one elsewhere.
 

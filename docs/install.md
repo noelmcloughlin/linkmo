@@ -61,7 +61,14 @@ The project imports the Python datamodel that gen-pydantic makes from the schema
 just gen-datamodel
 ```
 
-The recipe looks for gen-pydantic in the folder `LINKMO_LINKML_BIN` names, then in the linkml-project-copier project's `.venv`, then in the project's own `.venv`, then on the `PATH`. When none runs, uv runs it from the project's docs dependency group. Commit the datamodel, so the project runs where LinkML is not installed.
+The recipe looks for gen-pydantic in these places, in order:
+
+1. the folder `LINKMO_LINKML_BIN` names;
+2. the linkml-project-copier project's `.venv`;
+3. the project's own `.venv`;
+4. the `PATH`.
+
+When none of them runs it, uv runs it from the project's docs dependency group. Commit the datamodel, so the project runs where LinkML is not installed.
 
 Run `just gen-datamodel` again whenever the schema changes.
 
