@@ -24,6 +24,8 @@ exclude = [
 exclude_path = [
   "(^|/)\\.venv/",
   "(^|/)\\.ruff_cache/",
+  # The same files as .lokf/knowledge/, under the doorway link.
+  "(^|/)knowledge_bundle/",
 ]
 
 # github.com answers automated clients with 503 or 429 on a file page
