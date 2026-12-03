@@ -24,29 +24,15 @@ This page follows one repository whose `pets` schema is a [linkml-project-copier
 > **Agents:** if `.lokf/knowledge/index.md` exists, read it first. `llms.txt`
 > says how to weigh it.
 
-## What you need
-
-A repository with a LinkML schema, [copier](https://copier.readthedocs.io) 9.4 or later, [uv](https://docs.astral.sh/uv/) and [just](https://just.systems). Records are optional. With none yet, every question returns no records.
-
 ## 1. Apply the template
 
-From the root of the repository:
+You need [copier](https://copier.readthedocs.io) 9.4 or later, [uv](https://docs.astral.sh/uv/) and [just](https://just.systems). From the root of the repository:
 
 ```bash
 copier copy --trust gh:noelmcloughlin/linkmo .
 ```
 
-linkmo reads the LinkML project's answers in `.linkml/.copier-answers.yml`, or in `.copier-answers.yml` at the root, and takes the project's name, schema and datamodel from them. With a schema file anywhere else, name it with `-d schema_path=model/pets.yaml`.
-
-Copier asks [the other questions](#the-questions), and `--defaults` takes every default. It takes the latest release, and `--vcs-ref v0.4.0` pins one. `--trust` lets it write the datamodel when it is missing.
-
-Commit whatever the copy writes.
-
-- `pets-linkmo/`, the project, named after the schema.
-
-- `.copier-answers.linkmo.yml`, your answers.
-
-- The datamodel, `.linkml/src/pets/datamodel/pets_pydantic.py`, if it was missing. If LinkML is missing, step 2 creates it.
+linkmo finds a linkml-project-copier project in `.linkml/` or at the root, and copier asks [the other questions](#the-questions). [Install](docs/install.md) covers a schema elsewhere, pinning a release, a missing datamodel and a schema inside an installed package. Commit whatever the copy writes.
 
 ## 2. Install and run
 

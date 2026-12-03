@@ -27,6 +27,8 @@ just test
 
 - git, which copier uses to fetch the template.
 
+Records are optional. With none yet, every question returns no records.
+
 ## 1. Apply the template
 
 ```bash
