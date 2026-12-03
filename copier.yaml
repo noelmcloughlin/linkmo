@@ -155,6 +155,15 @@ writable:
   default: false
   when: "{{ data_source == 'python' or not data_path.startswith('pkg:') }}"
 
+form_page:
+  type: bool
+  help: |
+    Serve a web page with a form for each class that stores records? The page is one
+    file with no build step. It loads json-editor from the jsDelivr CDN, pinned to a
+    version and a hash.
+  default: false
+  when: "{{ writable }}"
+
 requirements:
   type: yaml
   help: |

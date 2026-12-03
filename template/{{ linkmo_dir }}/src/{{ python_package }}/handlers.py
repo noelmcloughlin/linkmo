@@ -96,18 +96,32 @@ def _record_class(class_name: str, data: dict[str, Any]) -> str:
     return local
 
 
+def known_identifiers(source, class_name: str) -> set[str] | None:
+    """The identifiers a reference to a class may name, or None when any is accepted.
+
+    The data holds the records of an exposed class, so a reference to that class, or to a
+    class above or below it, must name one of them. Any other class is taken to be kept
+    elsewhere, as the terms of an ontology are. Only an exposed class is asked for, which
+    every source answers. A source may answer with identifiers in place of records.
+    """
+    view = schema_view()
+    key = identifier_slot(view, class_name)
+    holders = set(load_exposure().classes) & {*view.class_ancestors(class_name), *subclasses(view, class_name)}
+    if key is None or not holders:
+        return None
+    found = (r if isinstance(r, str) else field_value(r, key) for holder in sorted(holders) for r in source.query(holder))
+    return {str(value) for value in found if value is not None}
+
+
 def _missing_references(source, class_name: str, data: dict[str, Any], own_key: str, path: str = "") -> list[str]:
     """The references in a new record that name no record the data holds.
 
     A slot whose range is a class holds identifiers of that class unless it is inlined,
-    and an inlined record is searched in turn. A reference is checked when its class, or
-    a class above or below it, is exposed, since those are the classes whose records the
-    data holds. Any other class is taken to be kept elsewhere, as the terms of an ontology
-    are. The record may name itself.
+    and an inlined record is searched in turn. ``known_identifiers`` says which references
+    are checked. The record may name itself.
     """
     view = schema_view()
     classes = view.all_classes()
-    exposed = set(load_exposure().classes)
     problems: list[str] = []
     for slot in view.class_induced_slots(class_name):
         key = slot_key(slot)
@@ -116,26 +130,16 @@ def _missing_references(source, class_name: str, data: dict[str, Any], own_key: 
             continue
         if isinstance(value, dict) and slot.multivalued:
             value = list(value.values())
+        items = value if isinstance(value, list) else [value]
+        for item in (i for i in items if isinstance(i, dict)):
+            problems += _missing_references(source, slot.range, item, own_key, f"{path}{key}.")
+        references = [i for i in items if not isinstance(i, dict)]
+        known = known_identifiers(source, slot.range) if references and not view.is_inlined(slot) else None
+        if known is None:
+            continue
         target_key = identifier_slot(view, slot.range)
-        known: set[str] | None = None
-        for item in value if isinstance(value, list) else [value]:
-            if isinstance(item, dict):
-                problems += _missing_references(source, slot.range, item, own_key, f"{path}{key}.")
-                continue
-            if target_key is None or view.is_inlined(slot) or str(item) == own_key:
-                continue
-            holders = exposed & {*view.class_ancestors(slot.range), *subclasses(view, slot.range)}
-            if not holders:
-                continue
-            if known is None:
-                # Only an exposed class is asked for, which every source answers. A source
-                # may answer with identifiers in place of records.
-                known = {
-                    str(r if isinstance(r, str) else field_value(r, target_key))
-                    for holder in sorted(holders)
-                    for r in source.query(holder)
-                }
-            if str(item) not in known:
+        for item in references:
+            if str(item) != own_key and str(item) not in known:
                 problems.append(f"{path}{key}: no {slot.range} has the {target_key} {item!r}")
     return problems
 
@@ -164,7 +168,7 @@ def create_record(class_name: str, data: Any) -> dict[str, Any]:
     if exposed.identifier is None:
         raise QueryError(405, f"{class_name} has no identifier slot, so its records cannot be stored one by one")
     if not isinstance(data, dict):
-        raise QueryError(422, f"A {class_name} is a mapping of its slots, not {type(data).__name__}")
+        raise QueryError(422, f"A record of {class_name} is a mapping of its slots, not {type(data).__name__}")
     own = _record_class(class_name, data)
     try:
         record = model(own)(**data)

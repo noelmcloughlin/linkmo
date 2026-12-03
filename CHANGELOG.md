@@ -11,6 +11,8 @@ A version is a git tag, which copier records in each host's `.copier-answers.lin
 - **A host without a sidecar gets a datamodel of its own.** Naming the schema with `-d schema_path=...` is enough: the schema file's name gives the slug, and the copy step and `just gen-datamodel` write `<package>.<slug>_pydantic` inside the project.
 - **`just gen-datamodel` gets gen-pydantic through uv** when no environment has it.
 - **The `writable` question.** A writable project stores new records: `add <class>` on the command line and `POST /<class>` in the API validate one record with the datamodel and write it to the data directory as `<Class>-<identifier>.yaml`. A POST needs the key in `<PREFIX>_API_KEY`.
+- **A form for each class that stores records.** `/forms/<command>.json` is plain JSON Schema built from the schema: the slots in the order a person fills them in, with each reference offering the identifiers the data holds.
+- **The `form_page` question.** `/forms` is a one-file page, with no build step, that draws those forms with json-editor and stores what is entered.
 
 ### Changed
 

@@ -10,9 +10,10 @@ from __future__ import annotations
 
 import logging
 import os
+import secrets
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -26,6 +27,7 @@ from .api_kernel import (
 )
 from .cli import project_version
 from .exposure import load_exposure
+from .forms import class_form, form_index, stored_classes
 from .schema import schema_view
 from .sources import load_source
 
@@ -149,3 +151,41 @@ _SCALAR_PAGE = """<!doctype html>
 @app.get("/scalar", include_in_schema=False)
 def scalar_reference():
     return HTMLResponse(_SCALAR_PAGE)
+
+
+# A writable project serves a form schema for each class that stores records, which its
+# form page and any other web UI draw. The form page is one file with no build step. Its
+# form library, json-editor, comes from a CDN at a pinned version, and the browser checks
+# the file against the hash. Change the version and the hash together.
+JSON_EDITOR_URL = "https://cdn.jsdelivr.net/npm/@json-editor/json-editor@2.17.4/dist/jsoneditor.js"
+JSON_EDITOR_INTEGRITY = "sha384-tFqXnzz4Fmjc2hvJ1bNbE4zovNWw+xov06nLRHI2xH79OpnpndYadTVOZ9TFWhjF"
+
+if settings.WRITABLE:
+
+    @app.get("/forms/index.json", include_in_schema=False)
+    def forms_index():
+        return form_index()
+
+    @app.get("/forms/{scope:path}.json", include_in_schema=False)
+    def form_schema(scope: str):
+        exposed = next((c for c in stored_classes() if c.scope == scope), None)
+        if exposed is None:
+            raise HTTPException(status_code=404, detail=f"No class that stores records is exposed as {scope}")
+        return class_form(exposed.name)
+
+
+if settings.WRITABLE and settings.FORM_PAGE:
+
+    @app.get("/forms", include_in_schema=False)
+    def form_page():
+        """The form page. Its policy lets it run its own script and json-editor's, and
+        talk to this server, and nothing else."""
+        nonce = secrets.token_urlsafe(16)
+        page = (settings.PACKAGE_DIR / "forms.html").read_text(encoding="utf-8")
+        for mark, value in (("URL", JSON_EDITOR_URL), ("INTEGRITY", JSON_EDITOR_INTEGRITY)):
+            page = page.replace(f"__JSON_EDITOR_{mark}__", value)
+        policy = (
+            f"default-src 'none'; connect-src 'self'; script-src 'nonce-{nonce}' {JSON_EDITOR_URL}; "
+            "style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        )
+        return HTMLResponse(page.replace("__NONCE__", nonce), headers={"Content-Security-Policy": policy})

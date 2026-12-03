@@ -404,9 +404,9 @@ def test_a_designator_naming_an_unknown_class_is_reported_on_the_listing(pets_pr
 
 @pytest.fixture(scope="module")
 def writable_project(tmp_path_factory, sidecar_template) -> Path:
-    """A pets project whose owner answered that it stores records."""
+    """A pets project whose owner answered that it stores records and serves the form page."""
     host = h.make_host(tmp_path_factory.mktemp("writable"), sidecar_template)
-    h.render_linkmo(host, {"writable": True})
+    h.render_linkmo(host, {"writable": True, "form_page": True})
     project = host / "pets-linkmo"
     (project / "exposure.yaml").write_text(h.PETS_EXPOSURE, encoding="utf-8")
     return project
@@ -437,14 +437,15 @@ def test_the_command_line_stores_a_validated_record_as_a_file_of_its_own(writabl
     record = {"id": "fido", "name": "Fido", "type": "Dog", "species": "dog", "chip": "IE-0009",
               "vaccinated": True, "favourite_toys": ["ball", "rope"], "friends": ["rex"]}
     assert json.loads(stored.stdout) == {"item": record, "stored": str(data / "Dog-fido.yaml")}
-    assert h.yaml.safe_load((data / "Dog-fido.yaml").read_text(encoding="utf-8")) == record
+    written = (data / "Dog-fido.yaml").read_text(encoding="utf-8")
+    assert h.yaml.safe_load(written) == record and "favourite_toys:\n  - ball\n  - rope\n" in written
     # The next process reads the file back as a Dog, among the animals.
     assert _listing(writable_project, data, "dog", "fido") == {"item": record}
     assert _listing(writable_project, data, "animal")["count"] == 16
     # An identifier is taken once, whichever file holds its record.
     for taken in ("fido", "rex"):
         again = add("dog", "--id", taken, "--name", "Again", "--species", "dog")
-        assert again.returncode == 1 and f"[409] A Dog with the id {taken} exists already" in again.stderr
+        assert again.returncode == 1 and f"[409] Dog {taken} exists already" in again.stderr
     assert add("animal", "--id", "rex", "--name", "Again", "--species", "rabbit").returncode == 1
     # The datamodel refuses a record, and so does a reference that names no record.
     missing = add("dog", "--name", "Pup")
@@ -541,3 +542,56 @@ def test_a_project_stores_nothing_until_its_owner_says_so(pets_project):
         "print(TestClient(app).post('/dog', json={'id': 'fido'}).status_code)",
     )
     assert api.returncode == 0 and api.stdout.strip() == "405", api.stderr
+
+
+def test_a_form_offers_the_slots_of_its_class_and_the_records_a_reference_may_name(writable_project):
+    script = textwrap.dedent(
+        """
+        import json
+        import jsonschema
+        from fastapi.testclient import TestClient
+        from pets_linkmo.server import app
+
+        with TestClient(app) as client:
+            form = client.get("/forms/dog.json").json()
+            # Every dog in the data satisfies the form, once the designator the form leaves out is gone.
+            for dog in client.get("/dog").json()["items"]:
+                jsonschema.validate({k: v for k, v in dog.items() if k != "type"}, form)
+            page = client.get("/forms")
+            print(json.dumps({
+                "index": [entry["key"] for entry in client.get("/forms/index.json").json()],
+                "form": form,
+                "page": [page.status_code, "json-editor@" in page.text, "connect-src 'self'" in page.headers["content-security-policy"]],
+            }))
+        """
+    )
+    result = h.run_project(writable_project, "-c", script)
+    assert result.returncode == 0, result.stderr
+    seen = json.loads(result.stdout)
+    assert seen["index"] == ["animal", "dog", "cat", "person", "shelter"]
+    form = seen["form"]
+    # The slots of the topmost class come first, the identifier before them, and the designator is left out.
+    assert list(form["properties"])[:5] == ["id", "name", "description", "species", "status"]
+    assert "type" not in form["properties"] and form["required"] == ["id"] and form["additionalProperties"] is False
+    assert form["properties"]["species"]["enum"] == ["dog", "cat", "rabbit", "guinea_pig"]
+    assert form["properties"]["age_in_years"]["type"] == "integer" and form["properties"]["vaccinated"]["type"] == "boolean"
+    arrived_on = {k: v for k, v in form["properties"]["arrived_on"].items() if k != "propertyOrder"}
+    assert arrived_on == {"type": "string", "format": "date", "title": "arrived on", "description": "The day the animal arrived."}
+    friends = form["properties"]["friends"]
+    assert friends["type"] == "array" and friends["uniqueItems"] is True
+    assert len(friends["items"]["enum"]) == 15 and "whiskers" in friends["items"]["enum"]
+    assert seen["page"] == [200, True, True]
+
+
+def test_the_form_page_is_an_answer_of_its_own(writable_project, pets_project):
+    script = (
+        "from fastapi.testclient import TestClient\nfrom pets_linkmo.server import app\n"
+        "client = TestClient(app)\nprint(client.get('/forms/index.json').status_code, client.get('/forms').status_code)"
+    )
+    # A project that stores no records has neither the forms nor the page.
+    plain = h.run_project(pets_project, "-c", script)
+    assert plain.returncode == 0 and plain.stdout.split() == ["404", "404"], plain.stderr
+    # A writable project has the forms, and the page only when it asks for it.
+    env = h.project_env(writable_project) | {"PETS_LINKMO_FORM_PAGE": "false"}
+    forms_only = subprocess.run([h.PROJECT_PYTHON, "-c", script], cwd=writable_project, env=env, capture_output=True, text=True)
+    assert forms_only.returncode == 0 and forms_only.stdout.split() == ["200", "404"], forms_only.stderr

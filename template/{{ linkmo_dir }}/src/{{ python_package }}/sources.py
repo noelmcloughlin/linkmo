@@ -77,6 +77,13 @@ class CannotStore(ValueError):
     """A record the source has no way to store."""
 
 
+class _IndentedLists(yaml.SafeDumper):
+    """Writes a list indented under its key, as LinkML's own examples are written."""
+
+    def increase_indent(self, flow=False, indentless=False):
+        return super().increase_indent(flow, False)
+
+
 class Source(Protocol):
     def query(self, class_name: str, **filters: Any) -> list[Any]: ...
 
@@ -297,7 +304,7 @@ class YamlDirectory:
         view = schema_view()
         key_slot = identifier_slot(view, class_name)
         if key_slot is None or record.get(key_slot) in (None, ""):
-            raise CannotStore(f"A {class_name} has no identifier to name its file by")
+            raise CannotStore(f"{class_name}: a record needs an identifier to name its file by")
         if "-" in class_name:
             raise CannotStore(f"The name {class_name} has a hyphen, which ends the class in a file's name")
         key = str(record[key_slot])
@@ -305,7 +312,7 @@ class YamlDirectory:
         stem = re.sub(r"[^A-Za-z0-9._-]+", "_", key).strip("._-") or "record"
         with self._writing:
             if lineage & set(self.identified.get(key, ())):
-                raise RecordExists(f"A {class_name} with the {key_slot} {key} exists already")
+                raise RecordExists(f"{class_name} {key} exists already")
             self.directory.mkdir(parents=True, exist_ok=True)
             # Two identifiers can make one file name, as a:b and a_b do, so a taken name
             # gets a number.
@@ -315,7 +322,7 @@ class YamlDirectory:
                 number += 1
                 path = self.directory / f"{class_name}-{stem}-{number}.yaml"
             with open(path, "x", encoding="utf-8") as handle:
-                yaml.safe_dump(record, handle, sort_keys=False, allow_unicode=True)
+                yaml.dump(record, handle, Dumper=_IndentedLists, sort_keys=False, allow_unicode=True)
             self.files += 1
             self.identified[key].append(class_name)
             self._build(class_name, dict(record))

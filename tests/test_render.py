@@ -182,8 +182,8 @@ def _render_packaged(tmp_path, name: str, data: dict) -> tuple:
 def test_a_pkg_path_makes_its_package_a_dependency(tmp_path):
     recorded, dependencies, readme = _render_packaged(tmp_path, "packaged", {"project_slug": "packaged"})
     assert recorded["requirements"] == ["zoo-data"]
-    # A packaged data directory cannot be written to, so the question is not asked.
-    assert "writable" not in recorded and "Storing records" not in readme
+    # A packaged data directory cannot be written to, so neither question about storing is asked.
+    assert "writable" not in recorded and "form_page" not in recorded and "Storing records" not in readme
     assert dependencies[-1] == "zoo-data" and dependencies.count("zoo-data") == 1
     assert "which `just install` installs as `zoo-data`" in readme and "LINKMO_PYTHON" in readme
 

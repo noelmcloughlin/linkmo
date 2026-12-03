@@ -21,6 +21,7 @@ Copier needs `--trust` for one task, which runs only on the first copy. It runs 
 - A hand-written operation does what its owner writes, through any method its `exposure.yaml` entry binds.
 - The project imports what its answers name: the datamodel module and, for a `python` data source, the object `data_object` names. Both are the host's own code.
 - The `/scalar` page loads Scalar's script from jsDelivr at its latest version, without subresource integrity. `/docs` and `/redoc` are FastAPI's own pages.
+- The `/forms` page, served only when the `form_page` answer is `true`, loads json-editor from jsDelivr at a pinned version with a subresource integrity hash. Its content security policy admits that script, the page's own script by a nonce, and requests to the server itself. A key typed into the page is held in the page only.
 
 ## What executes here
 

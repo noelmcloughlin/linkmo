@@ -65,6 +65,8 @@ Defaults are read from the sidecar's answers where they exist.
 
 - `writable`: `false`. Answer `true` to let the command line and the API [store new records](#storing-records). It is not asked for a `pkg:` data directory, which the project cannot write to.
 
+- `form_page` for a writable project: `false`. Answer `true` to serve a web page with a form for each class that stores records.
+
 - `requirements` when a path starts with `pkg:`: the package's name with dashes, such as `[ai-atlas-nexus]`. The list joins the project's dependencies. Answer `[]` to run the project on an environment that has the package already, with `LINKMO_PYTHON` set to its Python.
 
 - `cli_framework`: `click`, the only choice in this version.
@@ -122,6 +124,10 @@ curl -X POST localhost:8000/dog -H "X-API-Key: $PETS_LINKMO_API_KEY" --json '{"i
 - A POST needs the key in `<PREFIX>_API_KEY`, given in the `X-API-Key` header. While no key is set every POST is refused, unless `<PREFIX>_ALLOW_UNAUTHENTICATED_WRITES=1`, which is for a trusted network. The command line in local mode writes the file itself and needs no key. In API mode it sends the key.
 
 - A running server shows a record it stored at once. A file another process wrote shows after a restart.
+
+- `/forms/index.json` lists the classes that store records, and `/forms/<command>.json` is a form for one of them, as plain JSON Schema that any form library can draw. It has the slots in the order a person fills them in, and each reference offers the identifiers the data holds.
+
+- With `form_page` answered `true`, `/forms` is a page that draws those forms, lists each class's records and stores what you enter. It is one HTML file with no build step. It loads [json-editor](https://github.com/json-editor/json-editor) from the jsDelivr CDN, so the page needs the network.
 
 ## What is yours
 

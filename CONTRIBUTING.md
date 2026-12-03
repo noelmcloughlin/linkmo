@@ -21,6 +21,8 @@ This page is a checklist for work on the template. The code's comments and docst
 
 - Actions are pinned to commit SHAs, with the version in a trailing comment. Dependabot bumps them.
 
+- The form page pins json-editor by version and hash in `server.py`. Change both together. The hash is `openssl dgst -sha384 -binary jsoneditor.js | openssl base64 -A` over the file the CDN serves.
+
 - Write comments, docs and messages in plain prose: full sentences, no arrows.
 
 - One commit per change, with a one-line conventional subject under 80 characters, signed off with `git commit -s`. Add a line to the changelog under Unreleased.

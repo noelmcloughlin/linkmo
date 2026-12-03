@@ -102,3 +102,30 @@ def test_the_command_line_stores_the_same_record(sample, store, cli, client, run
     assert client.get(exposed.path, params={exposed.identifier: record[exposed.identifier]}).json() == {"item": record}
     again = runner.invoke(cli, ["add", exposed.scope, "--from-file", str(source), "--mode", "local"])
     assert again.exit_code == 1 and "[409]" in again.output
+
+
+def test_each_class_that_stores_records_has_a_form_of_its_slots(exposure, client):
+    view = exposure.schema_view
+    index = client.get("/forms/index.json").json()
+    assert [entry["key"] for entry in index] == [c.scope for c in exposure.classes.values() if c.identifier]
+    for entry in index:
+        form = client.get(entry["form"]).json()
+        slots = {slot_key(s) for s in view.class_induced_slots(entry["class"]) if not s.designates_type}
+        assert set(form["properties"]) == slots, entry["class"]
+        assert entry["identifier"] in form["required"] and set(form["required"]) <= slots
+        # A person fills in the identifier first.
+        assert next(iter(form["properties"])) == entry["identifier"]
+    assert client.get("/forms/no-such-command.json").status_code == 404
+
+
+def test_the_form_page_is_served_only_when_the_project_asks_for_it(client):
+    page = client.get("/forms")
+    if not settings.FORM_PAGE:
+        assert page.status_code == 404
+        return
+    assert page.status_code == 200 and "text/html" in page.headers["content-type"]
+    # The page names its form library by version and hash, and its policy admits that script and its own.
+    assert 'integrity="sha384-' in page.text and "__" not in page.text
+    policy = page.headers["content-security-policy"]
+    nonce = policy.split("'nonce-", 1)[1].split("'", 1)[0]
+    assert f'<script nonce="{nonce}">' in page.text
