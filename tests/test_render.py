@@ -50,6 +50,25 @@ def test_external_data_follows_a_sidecar_answers_file_elsewhere(tmp_path):
     assert (host / "zoo-linkmo" / "src" / "zoo_linkmo" / "settings.py").is_file()
 
 
+def test_a_linkml_project_at_the_repository_root_is_found(tmp_path, sidecar_template):
+    host = h.make_root_host(tmp_path, sidecar_template)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        h.render_linkmo(host)
+    assert not [w for w in caught if issubclass(w.category, MissingFileWarning)]
+    recorded = h.answers(host)
+    assert recorded["sidecar_answers_file"] == ".copier-answers.yml"
+    assert recorded["project_slug"] == "pets" and recorded["schema_path"] == "src/pets/schema/pets.yaml"
+    assert recorded["datamodel_module"] == "pets.datamodel.pets_pydantic"
+    assert "beside the LinkML project in this repository" in (host / "pets-linkmo" / "README.md").read_text(encoding="utf-8")
+    # The LinkML project keeps its own answers file, and its update still finds it.
+    assert h.answers(host, ".copier-answers.yml")["_src_path"] == str(sidecar_template)
+    if h.LINKML_BIN:
+        assert (host / "src" / "pets" / "datamodel" / "pets_pydantic.py").is_file()
+        count = h.run_project(host / "pets-linkmo", "-m", "pets_linkmo", "animal", "--count")
+        assert count.returncode == 0 and count.stdout.strip() == "15", count.stderr
+
+
 def test_without_a_sidecar_the_defaults_fall_back_to_the_host(tmp_path):
     host = h.make_host(tmp_path, None, name="My Host")
     with warnings.catch_warnings(record=True) as caught:
@@ -64,6 +83,26 @@ def test_without_a_sidecar_the_defaults_fall_back_to_the_host(tmp_path):
     # The README names no sidecar the host lacks.
     readme = (host / "my-host-linkmo" / "README.md").read_text(encoding="utf-8")
     assert "sidecar" not in readme
+
+
+def test_without_a_sidecar_the_schema_file_names_the_slug_and_the_project_holds_the_datamodel(tmp_path):
+    host = h.make_plain_host(tmp_path)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        h.render_linkmo(host, {"schema_path": "model/pets.yaml"})
+    recorded = h.answers(host)
+    # The host folder is called host, so a slug of pets can only have come from the schema file.
+    assert recorded["project_slug"] == "pets" and recorded["linkmo_dir"] == "pets-linkmo"
+    assert recorded["command_name"] == "pets" and recorded["python_package"] == "pets_linkmo"
+    assert recorded["datamodel_module"] == "pets_linkmo.pets_pydantic"
+    project = host / "pets-linkmo"
+    if h.LINKML_BIN:
+        datamodel = (project / "src" / "pets_linkmo" / "pets_pydantic.py").read_text(encoding="utf-8")
+        assert "class Animal(" in datamodel
+    readme = (project / "README.md").read_text(encoding="utf-8")
+    assert "The datamodel is `src/pets_linkmo/pets_pydantic.py`" in readme and "sidecar" not in readme
+    # The copy step imports the project's settings, and leaves no bytecode behind.
+    assert not list(project.rglob("__pycache__"))
 
 
 def test_copying_into_the_current_folder_names_the_slug_after_it(tmp_path, monkeypatch):
@@ -123,7 +162,12 @@ def test_the_project_files(pets_host):
     assert '"SCHEMA", ".linkml/src/pets/schema/pets.yaml"' in settings
     assert '"OPENAPI", "pets-linkmo/docs/openapi.json"' in settings
     assert '"ENTITIES", "pets-linkmo/ui/entities.json"' in settings
-    assert "beside the LinkML sidecar in `.linkml/`" in (project / "README.md").read_text(encoding="utf-8")
+    readme = (project / "README.md").read_text(encoding="utf-8")
+    assert "beside the LinkML project in `.linkml/`" in readme
+    # A project stores nothing until its owner answers that it does.
+    assert h.answers(host)["writable"] is False and "Storing records" not in readme
+    assert not (project / "tests" / "test_write.py").exists()
+    assert 'WRITABLE = _setting("WRITABLE", "false")' in settings
     # Nothing was written outside the project folder but the answers file.
     tracked = set(h.git(host, "ls-files").split())
     written = set(h.git(host, "ls-files", "--others", "--exclude-standard").split()) - tracked
@@ -157,6 +201,8 @@ def _render_packaged(tmp_path, name: str, data: dict) -> tuple:
 def test_a_pkg_path_makes_its_package_a_dependency(tmp_path):
     recorded, dependencies, readme = _render_packaged(tmp_path, "packaged", {"project_slug": "packaged"})
     assert recorded["requirements"] == ["zoo-data"]
+    # A packaged data directory cannot be written to, so neither question about storing is asked.
+    assert "writable" not in recorded and "form_page" not in recorded and "Storing records" not in readme
     assert dependencies[-1] == "zoo-data" and dependencies.count("zoo-data") == 1
     assert "which `just install` installs as `zoo-data`" in readme and "LINKMO_PYTHON" in readme
 
@@ -206,7 +252,8 @@ def test_a_hyphenated_slug_gives_importable_defaults(tmp_path):
         warnings.simplefilter("ignore")
         h.render_linkmo(host, {"project_slug": "my-schema"})
     recorded = h.answers(host)
-    assert recorded["datamodel_module"] == "my_schema.datamodel.my_schema_pydantic"
+    # Without a sidecar the datamodel is a module of the project's own package.
+    assert recorded["datamodel_module"] == "my_schema_linkmo.my_schema_pydantic"
     assert recorded["python_package"] == "my_schema_linkmo"
     assert recorded["linkmo_dir"] == "my-schema-linkmo" and recorded["command_name"] == "my-schema"
     # The schema's own path keeps the slug as the sidecar spells it.

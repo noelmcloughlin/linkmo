@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import textwrap
+import warnings
 from pathlib import Path
 
 import pytest
@@ -109,6 +110,7 @@ def test_the_browse_build_holds_every_record_in_its_tables(pets_project):
     result = h.run_just(pets_project, "build-browse")
     assert result.returncode == 0, result.stderr
     assert "refused" not in result.stdout and "do not exist" not in result.stdout
+    assert "with no column" not in result.stdout, result.stdout
     database = pets_project / "browse" / "pets.sqlite"
     metadata = h.yaml.safe_load((pets_project / "browse" / "metadata.yaml").read_text(encoding="utf-8"))
     with sqlite3.connect(database) as connection:
@@ -122,6 +124,8 @@ def test_the_browse_build_holds_every_record_in_its_tables(pets_project):
             """select id from "Animal" where rowid in (select rowid from "Animal_fts" where "Animal_fts" match 'whiskers')"""
         ).fetchall()
         assert found == [("whiskers",)]
+        # A slot with an alias is a column under its alias.
+        assert connection.execute("""select chip from "Animal" where id = 'rex'""").fetchone() == ("IE-0001",)
     tables = metadata["databases"]["pets"]["tables"]
     assert tables["Animal"]["label_column"] == "name"
     assert "species" in tables["Animal"]["facets"]
@@ -163,6 +167,38 @@ def test_the_derived_exposure_is_the_root_class_collections(tmp_path, sidecar_te
     # The generated tests pass on the derived exposure too, with an empty count table.
     result = h.run_project(project, "-m", "pytest", "-q", "-p", "no:cacheprovider")
     assert result.returncode == 0, result.stdout[-3000:]
+
+
+@pytest.fixture(scope="module")
+def plain_project(tmp_path_factory) -> Path:
+    """A pets project in a host with no sidecar, whose schema is in a folder of its own."""
+    host = h.make_plain_host(tmp_path_factory.mktemp("plain"))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        h.render_linkmo(host, {"schema_path": "model/pets.yaml"})
+    return host / "pets-linkmo"
+
+
+def test_a_host_without_a_sidecar_runs_on_a_datamodel_of_its_own(plain_project):
+    datamodel = plain_project / "src" / "pets_linkmo" / "pets_pydantic.py"
+    assert datamodel.is_file(), "the copy step wrote no datamodel"
+    count = h.run_project(plain_project, "-m", "pets_linkmo", "animal", "--count")
+    assert count.returncode == 0 and count.stdout.strip() == "15", count.stderr
+    result = h.run_project(plain_project, "-m", "pytest", "-q", "-p", "no:cacheprovider")
+    assert result.returncode == 0, result.stdout[-3000:]
+    # The recipe replaces the file, as it must after the schema changes.
+    datamodel.write_text("# out of date\n", encoding="utf-8")
+    result = h.run_just(plain_project, "gen-datamodel")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "wrote pets-linkmo/src/pets_linkmo/pets_pydantic.py with gen-pydantic" in result.stdout
+    assert "class Animal(" in datamodel.read_text(encoding="utf-8")
+
+
+def test_a_data_directory_that_does_not_exist_holds_no_records(plain_project, tmp_path):
+    result = _run_with_data(plain_project, tmp_path / "not-yet", "animal")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {"items": [], "count": 0, "validation_errors": []}
+    assert "does not exist, so there are no records" in result.stderr
 
 
 def test_a_default_label_keeps_capitals_and_leaves_a_mass_noun_alone(pets_project):
@@ -244,6 +280,15 @@ def test_a_python_source_answers_with_a_parameter_the_exposure_adds(tmp_path, si
     )
     assert api.returncode == 0, api.stderr
     assert json.loads(api.stdout) == adopted
+    # A Python source stores a record through its own create, once the project is writable.
+    refused = h.run_project(project, "-m", "pets_linkmo", "add", "person", "--id", "finn", "--name", "Finn")
+    assert refused.returncode == 2 and "No such command 'add'" in refused.stderr
+    stored = subprocess.run(
+        [h.PROJECT_PYTHON, "-m", "pets_linkmo", "add", "person", "--id", "finn", "--name", "Finn"],
+        cwd=project, env=h.project_env(project) | {"PETS_LINKMO_WRITABLE": "true"}, capture_output=True, text=True,
+    )
+    assert stored.returncode == 0, stored.stderr
+    assert json.loads(stored.stdout) == {"item": {"id": "finn", "name": "Finn"}, "stored": "memory:people"}
     # A hand operation may raise FastAPI's HTTPException, which local mode reports too.
     with open(project / "src" / "pets_linkmo" / "hand.py", "a", encoding="utf-8") as handle:
         handle.write(
@@ -355,3 +400,198 @@ def test_a_designator_naming_an_unknown_class_is_reported_on_the_listing(pets_pr
     animals = _listing(pets_project, data, "animal")
     assert animals["count"] == 0
     assert animals["validation_errors"] == ["Animal nessie: type names 'Monster', which the schema does not define"]
+
+
+@pytest.fixture(scope="module")
+def writable_project(tmp_path_factory, sidecar_template) -> Path:
+    """A pets project whose owner answered that it stores records and serves the form page."""
+    host = h.make_host(tmp_path_factory.mktemp("writable"), sidecar_template)
+    h.render_linkmo(host, {"writable": True, "form_page": True})
+    project = host / "pets-linkmo"
+    (project / "exposure.yaml").write_text(h.PETS_EXPOSURE, encoding="utf-8")
+    return project
+
+
+def _copy_of_the_data(tmp_path: Path) -> Path:
+    return Path(shutil.copytree(h.PETS / "data", tmp_path / "data"))
+
+
+def test_a_writable_project_passes_its_own_tests(writable_project):
+    assert 'WRITABLE = _setting("WRITABLE", "true")' in (
+        writable_project / "src" / "pets_linkmo" / "settings.py"
+    ).read_text(encoding="utf-8")
+    result = h.run_project(writable_project, "-m", "pytest", "-q", "-rs", "-p", "no:cacheprovider")
+    assert result.returncode == 0, result.stdout[-3000:]
+    assert "test_write.py" not in result.stdout, result.stdout
+
+
+def test_the_command_line_stores_a_validated_record_as_a_file_of_its_own(writable_project, tmp_path):
+    data = _copy_of_the_data(tmp_path)
+
+    def add(*args: str) -> subprocess.CompletedProcess:
+        return _run_with_data(writable_project, data, "add", *args)
+
+    stored = add("dog", "--id", "fido", "--name", "Fido", "--species", "dog", "--chip", "IE-0009",
+                 "--vaccinated", "--favourite_toys", "ball", "--favourite_toys", "rope", "--friends", "rex")
+    assert stored.returncode == 0, stored.stderr
+    record = {"id": "fido", "name": "Fido", "type": "Dog", "species": "dog", "chip": "IE-0009",
+              "vaccinated": True, "favourite_toys": ["ball", "rope"], "friends": ["rex"]}
+    assert json.loads(stored.stdout) == {"item": record, "stored": str(data / "Dog-fido.yaml")}
+    written = (data / "Dog-fido.yaml").read_text(encoding="utf-8")
+    assert h.yaml.safe_load(written) == record and "favourite_toys:\n  - ball\n  - rope\n" in written
+    # The next process reads the file back as a Dog, among the animals.
+    assert _listing(writable_project, data, "dog", "fido") == {"item": record}
+    assert _listing(writable_project, data, "animal")["count"] == 16
+    # An identifier is taken once, whichever file holds its record.
+    for taken in ("fido", "rex"):
+        again = add("dog", "--id", taken, "--name", "Again", "--species", "dog")
+        assert again.returncode == 1 and f"[409] Dog {taken} exists already" in again.stderr
+    assert add("animal", "--id", "rex", "--name", "Again", "--species", "rabbit").returncode == 1
+    # The datamodel refuses a record, and so does a reference that names no record.
+    missing = add("dog", "--name", "Pup")
+    assert missing.returncode == 1 and "[422] id: Field required" in missing.stderr
+    bad = add("dog", "--id", "pup", "--species", "dragon")
+    assert bad.returncode == 2 and "'dragon' is not one of" in bad.stderr
+    lost = add("dog", "--id", "pup", "--species", "dog", "--friends", "nobody")
+    assert lost.returncode == 1 and "[422] friends: no Animal has the id 'nobody'" in lost.stderr
+    assert sorted(p.name for p in data.glob("Dog-*")) == ["Dog-fido.yaml"]
+
+
+def test_a_record_file_names_its_class_and_never_replaces_another(writable_project, tmp_path):
+    data = _copy_of_the_data(tmp_path)
+    source = tmp_path / "tom.yaml"
+    source.write_text("id: tom\ntype: Cat\nname: Tom\nspecies: cat\nindoor: true\narrived_on: 2026-12-03\n", encoding="utf-8")
+    # The designator names a class below the command's, so the record is stored as a Cat.
+    stored = _run_with_data(writable_project, data, "add", "animal", "--from-file", str(source), "--name", "Tom the cat")
+    assert stored.returncode == 0, stored.stderr
+    assert json.loads(stored.stdout)["stored"] == str(data / "Cat-tom.yaml")
+    cat = _listing(writable_project, data, "cat", "tom")["item"]
+    assert cat["name"] == "Tom the cat" and cat["indoor"] is True and cat["arrived_on"] == "2026-12-03"
+    wrong = tmp_path / "wrong.yaml"
+    wrong.write_text("id: sam\ntype: Person\nname: Sam\nspecies: cat\n", encoding="utf-8")
+    refused = _run_with_data(writable_project, data, "add", "animal", "--from-file", str(wrong))
+    assert refused.returncode == 1 and "[422] type: 'Person' is not Animal or a class below it" in refused.stderr
+    # Two identifiers that make one file name get two files.
+    for identifier in ("a:b", "a_b"):
+        result = _run_with_data(writable_project, data, "add", "shelter", "--id", identifier, "--name", identifier)
+        assert result.returncode == 0, result.stderr
+    assert sorted(p.name for p in data.glob("Shelter-a*")) == ["Shelter-a_b-2.yaml", "Shelter-a_b.yaml"]
+    assert _listing(writable_project, data, "shelter")["count"] == 6
+
+
+def test_the_api_stores_a_record_for_a_caller_with_the_key(writable_project, tmp_path):
+    data = tmp_path / "not-yet"
+    script = textwrap.dedent(
+        """
+        import json
+        from fastapi.testclient import TestClient
+        from pets_linkmo.server import app
+
+        record = {"id": "galway-paws", "name": "Galway Paws", "city": "Galway"}
+        with TestClient(app) as client:
+            contract = client.get("/openapi.json").json()
+            answers = [
+                client.post("/shelter", json=record),
+                client.post("/shelter", json=record, headers={"X-API-Key": "wrong"}),
+                client.post("/shelter", json=record, headers={"X-API-Key": "s3cret"}),
+                client.post("/shelter", json=record, headers={"X-API-Key": "s3cret"}),
+                client.post("/shelter", json=record | {"id": "other", "town": "Galway"}, headers={"X-API-Key": "s3cret"}),
+                client.get("/shelter", params={"id": "galway-paws"}),
+                client.post("/registry", json={}, headers={"X-API-Key": "s3cret"}),
+            ]
+        print(json.dumps({
+            "answers": [[a.status_code, a.json()] for a in answers],
+            "post": contract["paths"]["/shelter"]["post"],
+            "registry": sorted(contract["paths"]["/registry"]),
+            "schemes": contract["components"]["securitySchemes"],
+        }))
+        """
+    )
+    exposure = tmp_path / "exposure.yaml"
+    exposure.write_text(h.PETS_EXPOSURE.replace("        Shelter:\n", "        Registry:\n          path: /registry\n        Shelter:\n"), encoding="utf-8")
+    env = h.project_env(writable_project) | {
+        "PETS_LINKMO_DATA": str(data),
+        "PETS_LINKMO_API_KEY": "s3cret",
+        "PETS_LINKMO_EXPOSURE": str(exposure),
+    }
+    result = subprocess.run([h.PROJECT_PYTHON, "-c", script], cwd=writable_project, env=env, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    seen = json.loads(result.stdout)
+    record = {"id": "galway-paws", "name": "Galway Paws", "city": "Galway"}
+    statuses = [status for status, _ in seen["answers"]]
+    assert statuses == [401, 401, 201, 409, 422, 200, 405], seen["answers"]
+    assert seen["answers"][2][1] == {"item": record, "stored": str(data / "Shelter-galway-paws.yaml")}
+    assert "town: Extra inputs are not permitted" in seen["answers"][4][1]["detail"]
+    assert seen["answers"][5][1] == {"item": record}
+    # The first record makes the data directory.
+    assert [p.name for p in data.iterdir()] == ["Shelter-galway-paws.yaml"]
+    # The contract shows the POST, its body, and the key it needs. Registry has no identifier, so no POST.
+    assert seen["post"]["requestBody"]["content"]["application/json"]["schema"] == {"$ref": "#/components/schemas/Shelter"}
+    assert seen["post"]["security"] == [{"WriteKey": []}]
+    assert seen["schemes"] == {"WriteKey": {"type": "apiKey", "in": "header", "name": "X-API-Key"}}
+    assert seen["registry"] == ["get"]
+
+
+def test_a_project_stores_nothing_until_its_owner_says_so(pets_project):
+    refused = h.run_project(pets_project, "-m", "pets_linkmo", "add", "dog", "--id", "fido")
+    assert refused.returncode == 2 and "No such command 'add'" in refused.stderr
+    api = h.run_project(
+        pets_project,
+        "-c",
+        "from fastapi.testclient import TestClient\nfrom pets_linkmo.server import app\n"
+        "print(TestClient(app).post('/dog', json={'id': 'fido'}).status_code)",
+    )
+    assert api.returncode == 0 and api.stdout.strip() == "405", api.stderr
+
+
+def test_a_form_offers_the_slots_of_its_class_and_the_records_a_reference_may_name(writable_project):
+    script = textwrap.dedent(
+        """
+        import json
+        import jsonschema
+        from fastapi.testclient import TestClient
+        from pets_linkmo.server import app
+
+        with TestClient(app) as client:
+            form = client.get("/forms/dog.json").json()
+            # Every dog in the data satisfies the form, once the designator the form leaves out is gone.
+            for dog in client.get("/dog").json()["items"]:
+                jsonschema.validate({k: v for k, v in dog.items() if k != "type"}, form)
+            page = client.get("/forms")
+            print(json.dumps({
+                "index": [entry["key"] for entry in client.get("/forms/index.json").json()],
+                "form": form,
+                "page": [page.status_code, "json-editor@" in page.text, "connect-src 'self'" in page.headers["content-security-policy"]],
+            }))
+        """
+    )
+    result = h.run_project(writable_project, "-c", script)
+    assert result.returncode == 0, result.stderr
+    seen = json.loads(result.stdout)
+    assert seen["index"] == ["animal", "dog", "cat", "person", "shelter"]
+    form = seen["form"]
+    # The slots of the topmost class come first, the identifier before them, and the designator is left out.
+    assert list(form["properties"])[:5] == ["id", "name", "description", "species", "status"]
+    assert "type" not in form["properties"] and form["required"] == ["id"] and form["additionalProperties"] is False
+    assert form["properties"]["species"]["enum"] == ["dog", "cat", "rabbit", "guinea_pig"]
+    assert form["properties"]["age_in_years"]["type"] == "integer" and form["properties"]["vaccinated"]["type"] == "boolean"
+    arrived_on = {k: v for k, v in form["properties"]["arrived_on"].items() if k != "propertyOrder"}
+    assert arrived_on == {"type": "string", "format": "date", "title": "arrived on", "description": "The day the animal arrived."}
+    friends = form["properties"]["friends"]
+    assert friends["type"] == "array" and friends["uniqueItems"] is True
+    assert len(friends["items"]["enum"]) == 15 and "whiskers" in friends["items"]["enum"]
+    assert seen["page"] == [200, True, True]
+
+
+def test_the_form_page_is_an_answer_of_its_own(writable_project, pets_project):
+    script = (
+        "from fastapi.testclient import TestClient\nfrom pets_linkmo.server import app\n"
+        "client = TestClient(app)\nprint(client.get('/forms/index.json').status_code, client.get('/forms').status_code)"
+    )
+    # A project that stores no records has neither the forms nor the page.
+    plain = h.run_project(pets_project, "-c", script)
+    assert plain.returncode == 0 and plain.stdout.split() == ["404", "404"], plain.stderr
+    # A writable project has the forms, and the page only when it asks for it.
+    env = h.project_env(writable_project) | {"PETS_LINKMO_FORM_PAGE": "false"}
+    forms_only = subprocess.run([h.PROJECT_PYTHON, "-c", script], cwd=writable_project, env=env, capture_output=True, text=True)
+    assert forms_only.returncode == 0 and forms_only.stdout.split() == ["200", "404"], forms_only.stderr

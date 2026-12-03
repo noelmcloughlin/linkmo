@@ -1,0 +1,131 @@
+"""A writable project stores a new record through either door, and refuses a bad one.
+
+The template writes this file only for a writable project, and the tests are skipped
+unless the project reads a YAML data directory. They copy a record the data holds, without its references to other records, and store
+it in a directory of their own, so the project's data stays as it is.
+"""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+import yaml
+
+from {{ python_package }} import settings
+from {{ python_package }}.handlers import jsonable
+from {{ python_package }}.schema import slot_key, subclasses
+from {{ python_package }}.sources import load_source, reset_source
+
+pytestmark = pytest.mark.skipif(
+    not settings.WRITABLE or settings.DATA_SOURCE != "yaml",
+    reason="the project stores no records in a YAML data directory",
+)
+
+KEY = "a key for this test"
+
+
+@pytest.fixture
+def sample(exposure):
+    """An exposed class with an identifier and one of its records, as plain JSON values.
+
+    The record goes to an empty directory, where a reference would name no record, so the
+    copy leaves its references out. A record that must refer to another is passed over.
+    """
+    view = exposure.schema_view
+    for exposed in exposure.classes.values():
+        for record in load_source().query(exposed.name) if exposed.identifier else []:
+            slots = view.class_induced_slots(type(record).__name__)
+            references = [s for s in slots if s.range in view.all_classes() and not view.is_inlined(s)]
+            if not any(s.required for s in references):
+                plain = jsonable(record)
+                return exposed, {k: v for k, v in plain.items() if k not in {slot_key(s) for s in references}}
+    pytest.skip("no exposed class with an identifier has a record that stands alone")
+
+
+@pytest.fixture
+def store(sample, tmp_path, monkeypatch):
+    """An empty data directory for the length of a test, and the key that a POST needs."""
+    monkeypatch.setattr(settings, "DATA", str(tmp_path))
+    monkeypatch.setenv(f"{settings.ENV_PREFIX}_API_KEY", KEY)
+    monkeypatch.delenv(f"{settings.ENV_PREFIX}_ALLOW_UNAUTHENTICATED_WRITES", raising=False)
+    reset_source()
+    yield tmp_path
+    reset_source()
+
+
+def test_the_api_stores_a_record_once_and_serves_it(exposure, sample, store, client):
+    exposed, record = sample
+    headers = {settings.WRITE_KEY_HEADER: KEY}
+    created = client.post(exposed.path, json=record, headers=headers)
+    assert created.status_code == 201, created.text
+    assert created.json()["item"] == record
+    files = list(store.iterdir())
+    # The file is named after the record's own class, which may be one below the exposed class.
+    names = subclasses(exposure.schema_view, exposed.name)
+    assert len(files) == 1 and files[0].name.split("-", 1)[0] in names
+    assert yaml.safe_load(files[0].read_text(encoding="utf-8")) == record
+    fetched = client.get(exposed.path, params={exposed.identifier: record[exposed.identifier]})
+    assert fetched.json() == {"item": record}
+    assert client.post(exposed.path, json=record, headers=headers).status_code == 409
+    assert len(list(store.iterdir())) == 1
+
+
+def test_the_api_refuses_what_the_datamodel_rejects(sample, store, client):
+    exposed, record = sample
+    headers = {settings.WRITE_KEY_HEADER: KEY}
+    refused = client.post(exposed.path, json=record | {"no_such_slot": 1}, headers=headers)
+    assert refused.status_code == 422 and "no_such_slot" in refused.json()["detail"]
+    assert client.post(exposed.path, content="[1, 2]", headers=headers).status_code == 422
+    assert not list(store.iterdir())
+
+
+def test_a_post_needs_the_key(sample, store, client, monkeypatch):
+    exposed, record = sample
+    assert client.post(exposed.path, json=record).status_code == 401
+    assert client.post(exposed.path, json=record, headers={settings.WRITE_KEY_HEADER: "wrong"}).status_code == 401
+    # With no key configured nothing is stored, unless the operator opts in.
+    monkeypatch.delenv(f"{settings.ENV_PREFIX}_API_KEY")
+    assert client.post(exposed.path, json=record).status_code == 503
+    assert not list(store.iterdir())
+    monkeypatch.setenv(f"{settings.ENV_PREFIX}_ALLOW_UNAUTHENTICATED_WRITES", "1")
+    assert client.post(exposed.path, json=record).status_code == 201
+
+
+def test_the_command_line_stores_the_same_record(sample, store, cli, client, runner, tmp_path_factory):
+    exposed, record = sample
+    source = tmp_path_factory.mktemp("record") / "record.json"
+    source.write_text(json.dumps(record), encoding="utf-8")
+    result = runner.invoke(cli, ["add", exposed.scope, "--from-file", str(source), "--mode", "local"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["item"] == record
+    assert client.get(exposed.path, params={exposed.identifier: record[exposed.identifier]}).json() == {"item": record}
+    again = runner.invoke(cli, ["add", exposed.scope, "--from-file", str(source), "--mode", "local"])
+    assert again.exit_code == 1 and "[409]" in again.output
+
+
+def test_each_class_that_stores_records_has_a_form_of_its_slots(exposure, client):
+    view = exposure.schema_view
+    index = client.get("/forms/index.json").json()
+    assert [entry["key"] for entry in index] == [c.scope for c in exposure.classes.values() if c.identifier]
+    for entry in index:
+        form = client.get(entry["form"]).json()
+        slots = {slot_key(s) for s in view.class_induced_slots(entry["class"]) if not s.designates_type}
+        assert set(form["properties"]) == slots, entry["class"]
+        assert entry["identifier"] in form["required"] and set(form["required"]) <= slots
+        # A person fills in the identifier first.
+        assert next(iter(form["properties"])) == entry["identifier"]
+    assert client.get("/forms/no-such-command.json").status_code == 404
+
+
+def test_the_form_page_is_served_only_when_the_project_asks_for_it(client):
+    page = client.get("/forms")
+    if not settings.FORM_PAGE:
+        assert page.status_code == 404
+        return
+    assert page.status_code == 200 and "text/html" in page.headers["content-type"]
+    # The page names its form library by version and hash, and its policy admits that script and its own.
+    assert 'integrity="sha384-' in page.text and "__" not in page.text
+    policy = page.headers["content-security-policy"]
+    nonce = policy.split("'nonce-", 1)[1].split("'", 1)[0]
+    assert f'<script nonce="{nonce}">' in page.text

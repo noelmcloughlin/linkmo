@@ -1,11 +1,17 @@
 """Register the API's endpoints from the exposure file and the schema.
 
-The API has two kinds of endpoint. A class listing, such as ``GET /dog``, is one GET per
+The API has three kinds of endpoint. A class listing, such as ``GET /dog``, is one GET per
 exposed class. Its query parameters are the slots of the class, so a slot added to the
 schema becomes a filter without a code change, and every listing is answered by
 ``handlers.query_class``. A hand operation, such as ``GET /summary``, is an OpenAPI
 operation object in the exposure file's overlay, bound to the function in ``hand.py``
-that its ``operationId`` names.
+that its ``operationId`` names. In a writable project, a class with an identifier also
+has a POST, such as ``POST /dog``, whose body is one new record for
+``handlers.create_record``.
+
+A POST needs a key. When ``<PREFIX>_API_KEY`` is set, the caller gives it in the
+``X-API-Key`` header. When it is not set, every POST is refused with a 503, unless
+``<PREFIX>_ALLOW_UNAUTHENTICATED_WRITES`` is ``1``, which is for a trusted network only.
 
 FastAPI's own ``/openapi.json`` is then the API's contract, with one ``Envelope_<Class>``
 component per listing that wraps the datamodel's own model of the class.
@@ -14,20 +20,24 @@ component per listing that wraps the datamodel's own model of the class.
 from __future__ import annotations
 
 import copy
+import hmac
 import importlib
 import inspect
+import json
 import logging
+import os
 from typing import Any, Literal, Optional, Union
 
 from fastapi import Body, FastAPI, HTTPException, Query, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field, create_model
+from starlette.concurrency import run_in_threadpool
 
 from . import settings
 from .datamodel import model
 from .exposure import ExposedClass, Parameter, load_exposure
-from .handlers import QueryError, jsonable, query_class
+from .handlers import QueryError, create_record, jsonable, query_class
 
 logger = logging.getLogger(__name__)
 
@@ -129,6 +139,98 @@ def register_class_endpoints(app: FastAPI) -> int:
             response_model=envelope_model(exposed),
             tags=["classes"],
         )(_class_endpoint(exposed))
+        registered += 1
+    return registered
+
+
+# New records.
+
+WRITE_KEY_HEADER = settings.WRITE_KEY_HEADER
+# The name of the key in the contract's security schemes.
+WRITE_KEY_SCHEME = "WriteKey"
+
+
+def authorize_write(given: str | None) -> None:
+    """Let a POST through when it carries the key, as the module docstring describes."""
+    expected = os.environ.get(f"{settings.ENV_PREFIX}_API_KEY", "")
+    if expected:
+        if not given or not hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8")):
+            raise HTTPException(status_code=401, detail=f"Give the API key in the {WRITE_KEY_HEADER} header.")
+        return
+    if os.environ.get(f"{settings.ENV_PREFIX}_ALLOW_UNAUTHENTICATED_WRITES") == "1":
+        return
+    raise HTTPException(
+        status_code=503,
+        detail=(
+            f"Records are stored once {settings.ENV_PREFIX}_API_KEY is set. On a trusted network, "
+            f"{settings.ENV_PREFIX}_ALLOW_UNAUTHENTICATED_WRITES=1 stores them without a key."
+        ),
+    )
+
+
+def stored_model(exposed: ExposedClass) -> type[BaseModel]:
+    """The response model of a POST, for the contract: the record and where it was stored."""
+    return create_model(
+        f"Stored_{exposed.name}",
+        __doc__=f"A {exposed.name} record that was stored.",
+        item=(model(exposed.name), Field(description="The record, as the datamodel read it")),
+        stored=(Optional[str], Field(default=None, description="Where the data source stored it")),
+    )
+
+
+def _create_endpoint(exposed: ExposedClass):
+    async def endpoint(request: Request):
+        authorize_write(request.headers.get(WRITE_KEY_HEADER))
+        try:
+            record = json.loads(await request.body())
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=f"The body is not JSON: {exc}") from exc
+        try:
+            # The handler reads and writes files, so it runs off the event loop.
+            result = await run_in_threadpool(create_record, exposed.name, record)
+        except QueryError as exc:
+            raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+        except Exception as exc:
+            raise _internal_error(exc, f"create_{exposed.operation_id}") from exc
+        return JSONResponse(status_code=201, content=result)
+
+    endpoint.__name__ = f"create_{exposed.operation_id}".replace(".", "_")
+    return endpoint
+
+
+def register_create_endpoints(app: FastAPI) -> int:
+    """In a writable project, register one POST per exposed class that has an identifier,
+    and return how many were added."""
+    if not settings.WRITABLE:
+        return 0
+    registered = 0
+    for exposed in load_exposure().classes.values():
+        if exposed.identifier is None or _is_registered(app, exposed.path, "POST"):
+            continue
+        app.post(
+            exposed.path,
+            operation_id=f"create_{exposed.operation_id}",
+            summary=f"Store a new {exposed.name}",
+            description=f"Validate one {exposed.name} record with the datamodel and store it.",
+            status_code=201,
+            response_model=stored_model(exposed),
+            responses={
+                401: {"description": f"The {WRITE_KEY_HEADER} header is missing or wrong"},
+                409: {"description": "A record of the class has this identifier already"},
+                422: {"description": "The datamodel rejected the record, or a reference in it names no record"},
+                503: {"description": "No API key is configured, so nothing is stored"},
+            },
+            tags=["classes"],
+            openapi_extra={
+                "requestBody": {
+                    "required": True,
+                    "content": {
+                        "application/json": {"schema": {"$ref": f"#/components/schemas/{model(exposed.name).__name__}"}}
+                    },
+                },
+                "security": [{WRITE_KEY_SCHEME: []}],
+            },
+        )(_create_endpoint(exposed))
         registered += 1
     return registered
 
@@ -265,9 +367,14 @@ def publish_overlay(app: FastAPI) -> None:
     """Merge the overlay, all but its paths, into the generated contract.
 
     The paths are already routes. The rest, such as security schemes and shared
-    responses, is added to what FastAPI builds, so the contract carries it too.
+    responses, is added to what FastAPI builds, so the contract carries it too. A
+    writable project's contract also names the key its POSTs need.
     """
-    overlay = {k: v for k, v in load_exposure().overlay.items() if k != "paths"}
+    overlay: dict[str, Any] = {}
+    if settings.WRITABLE:
+        scheme = {"type": "apiKey", "in": "header", "name": WRITE_KEY_HEADER}
+        overlay = {"components": {"securitySchemes": {WRITE_KEY_SCHEME: scheme}}}
+    _deep_merge(overlay, {k: v for k, v in load_exposure().overlay.items() if k != "paths"})
     if not overlay or getattr(app, "_overlay_published", False):
         return
     original = app.openapi

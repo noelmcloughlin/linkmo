@@ -41,6 +41,12 @@ EXPOSURE = _setting("EXPOSURE", "{{ exposure_file }}")
 DATA_SOURCE = _setting("DATA_SOURCE", "{{ data_source }}")
 # {{ env_prefix }}_DATA: the directory of instance files, or the object as module:attribute.
 DATA = _setting("DATA", "{{ data_path if data_source == 'yaml' else data_object }}")
+# {{ env_prefix }}_WRITABLE: "true" when the command line and the API may store new records.
+WRITABLE = _setting("WRITABLE", "{{ 'true' if writable else 'false' }}").strip().lower() in ("1", "true", "yes", "on")
+# {{ env_prefix }}_FORM_PAGE: "true" when a writable project serves its form page at /forms.
+FORM_PAGE = _setting("FORM_PAGE", "{{ 'true' if form_page else 'false' }}").strip().lower() in ("1", "true", "yes", "on")
+# The header in which a caller gives {{ env_prefix }}_API_KEY when it stores a record.
+WRITE_KEY_HEADER = "X-API-Key"
 # {{ env_prefix }}_OPENAPI: where `just gen-openapi` publishes the API's contract.
 OPENAPI = _setting("OPENAPI", "{{ openapi_file }}")
 # {{ env_prefix }}_ENTITIES: where `just gen-ui-config` writes a web UI's entity list.
@@ -48,7 +54,7 @@ ENTITIES = _setting("ENTITIES", "{{ entities_file }}")
 
 # Folders put first on sys.path, when they exist, before the datamodel, a Python data
 # source or hand.py is imported. The sidecar's src/ is one, because gen-pydantic writes
-# the datamodel there.
+# the datamodel there. Without a sidecar the datamodel is in this package.
 MODULE_PATHS = [HOST_ROOT / "{{ sidecar_dir or '.' }}" / "src"]
 # Folders put last on sys.path, so that a Python data source or hand.py can import the
 # host's own modules while every installed package keeps its place.

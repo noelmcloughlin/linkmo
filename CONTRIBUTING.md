@@ -11,7 +11,7 @@ This page is a checklist for work on the template. The code's comments and docst
 
   Without `LINKMO_TEST_PYTHON` the tests that run the project are skipped. The sidecar comes from GitHub at `LINKML_PROJECT_COPIER_REF`, a branch or a tag, `main` by default, or from the clone that `LINKML_PROJECT_COPIER` names. CI tests v0.5.0, the release the linkml-sidecar skill installs, and `main`.
 
-- A generated file belongs to the template unless `_skip_if_exists` in `copier.yaml` lists it. Keep that list and the README's "What is yours" in agreement.
+- A generated file belongs to the template unless `_skip_if_exists` in `copier.yaml` lists it. Keep that list and the README's list of the files an update leaves alone in agreement.
 
 - Files that need answers end in `.jinja`. Copier copies the justfile as it is, so its own `{{ }}` stay. The justfile reads the package name from `linkmo.env`.
 
@@ -20,6 +20,8 @@ This page is a checklist for work on the template. The code's comments and docst
 - A change to the generated project's dependencies changes the `project` group in `pyproject.toml` too. Commit `uv.lock` with any change to `pyproject.toml`, because CI installs with `uv sync --locked`.
 
 - Actions are pinned to commit SHAs, with the version in a trailing comment. Dependabot bumps them.
+
+- The form page pins json-editor by version and hash in `server.py`. Change both together. The hash is `openssl dgst -sha384 -binary jsoneditor.js | openssl base64 -A` over the file the CDN serves.
 
 - Write comments, docs and messages in plain prose: full sentences, no arrows.
 

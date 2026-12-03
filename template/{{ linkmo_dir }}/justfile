@@ -61,7 +61,7 @@ serve port="8000":
 exposure:
     {{ python }} -m {{ package }}.exposure
 
-# Generate the sidecar's datamodel with gen-pydantic, replacing the file
+# Generate the datamodel with gen-pydantic, replacing the file
 [group('build')]
 gen-datamodel:
     {{ python }} scripts/gen_datamodel.py

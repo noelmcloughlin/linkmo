@@ -29,6 +29,7 @@ classes:
       - status
       - age_in_years
       - weight_kg
+      - microchip_number
       - vaccinated
       - arrived_on
       - favourite_toys
@@ -94,6 +95,9 @@ slots:
   weight_kg:
     range: float
     description: Weight in kilograms.
+  microchip_number:
+    alias: chip
+    description: The number of the animal's microchip. A record holds it under the alias, chip.
   vaccinated:
     range: boolean
     description: True when the animal's vaccinations are up to date.

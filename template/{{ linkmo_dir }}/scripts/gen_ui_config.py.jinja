@@ -45,27 +45,29 @@ MAX_PROMINENT_REFERENCES = 3
 def reference_slots(exposure, exposed) -> list[str]:
     """The class's slots that point at another class or an enum, in schema order. ``Any``
     is the range LinkML gives a slot with no fixed target, so it is not a reference."""
+    from {{ python_package }}.schema import slot_key
+
     view = exposure.schema_view
     classes, enums = view.all_classes(), view.all_enums()
     names = []
     for slot in view.class_induced_slots(exposed.name):
-        if slot.name in HOUSEKEEPING_SLOTS or slot.name == exposed.identifier:
+        if slot_key(slot) in HOUSEKEEPING_SLOTS or slot_key(slot) == exposed.identifier:
             continue
         if slot.range in enums or (slot.range in classes and slot.range != "Any"):
-            names.append(slot.name)
+            names.append(slot_key(slot))
     return names
 
 
 def collection_for(exposure, exposed) -> str | None:
     """The root class's slot that holds this class in a data file, if there is one."""
-    from {{ python_package }}.schema import collection_slots
+    from {{ python_package }}.schema import collection_slots, slot_key
 
     if exposure.root_class is None:
         return None
     view = exposure.schema_view
     by_range: dict[str, str] = {}
     for slot in collection_slots(view, exposure.root_class):
-        by_range.setdefault(slot.range, slot.name)
+        by_range.setdefault(slot.range, slot_key(slot))
     for ancestor in view.class_ancestors(exposed.name):
         if ancestor in by_range:
             return by_range[ancestor]

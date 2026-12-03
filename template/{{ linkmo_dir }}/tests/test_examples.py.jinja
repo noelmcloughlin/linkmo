@@ -17,7 +17,7 @@ from {{ python_package }}.examples import (  # noqa: E402
     validate_examples,
     write_examples,
 )
-from {{ python_package }}.schema import schema_view  # noqa: E402
+from {{ python_package }}.schema import identifier_slot, schema_view  # noqa: E402
 from {{ python_package }}.settings import schema_path  # noqa: E402
 from {{ python_package }}.sources import rows_by_class  # noqa: E402
 
@@ -47,9 +47,9 @@ def test_each_concrete_class_with_records_has_its_first_record(rows, examples):
     view = schema_view()
     assert set(examples) == {name for name in rows if not view.get_class(name).abstract}
     for class_name, record in examples.items():
-        key = view.get_identifier_slot(class_name)
+        key = identifier_slot(view, class_name)
         if key is not None:
-            assert record[key.name] == min(str(r[key.name]) for r in rows[class_name]), class_name
+            assert record[key] == min(str(r[key]) for r in rows[class_name]), class_name
 
 
 def test_written_examples_read_back_as_the_records(examples, example_dir):

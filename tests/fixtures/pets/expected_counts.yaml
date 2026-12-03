@@ -24,6 +24,9 @@ cases:
     count: 1
   - args: [animal, --age_in_years, 1]
     count: 4
+  # A slot with an alias is a parameter under its alias, as the data holds it.
+  - args: [animal, --chip, IE-0001]
+    count: 1
   - args: [animal, --type, Cat]
     count: 5
   - args: [cat, --indoor]

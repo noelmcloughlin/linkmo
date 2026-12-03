@@ -8,6 +8,7 @@ animals:
     status: available
     age_in_years: 3
     weight_kg: 31.5
+    chip: IE-0001
     vaccinated: true
     arrived_on: "2026-03-02"
     favourite_toys: [ball, rope]

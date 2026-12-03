@@ -26,7 +26,7 @@ import yaml
 from linkml_runtime.utils.schemaview import SchemaView
 
 from . import settings
-from .schema import collection_slots, identifier_slot, root_class, schema_view
+from .schema import collection_slots, identifier_slot, root_class, schema_view, slot_key
 
 # LinkML types that are not strings, by the root of their typeof chain. Everything else,
 # including references to other classes, enums and dates, is passed as a string.
@@ -61,6 +61,9 @@ class Parameter:
     choices: tuple[str, ...] = ()
     # A multivalued slot still takes one value: a record matches when its list holds it.
     multivalued: bool = False
+    # True for a slot that holds whole records of another class, not their identifiers. A
+    # new record gives such a value as JSON.
+    inlined: bool = False
     # True for a slot of the class, False for a parameter the exposure file adds.
     slot: bool = True
     # True for an added parameter that, like a slot, only chooses which records answer, so
@@ -186,11 +189,12 @@ def _parameter_from_slot(view: SchemaView, slot) -> Parameter:
     elif slot.range in view.all_types():
         kind = _KIND_BY_TYPE.get(view.type_ancestors(slot.range)[-1], "string")
     return Parameter(
-        name=slot.name,
+        name=slot_key(slot),
         kind=kind,
         description=" ".join((slot.description or "").split()),
         choices=choices,
         multivalued=bool(slot.multivalued),
+        inlined=slot.range in view.all_classes() and bool(view.is_inlined(slot)),
     )
 
 

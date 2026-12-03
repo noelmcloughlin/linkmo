@@ -49,8 +49,21 @@ def test_every_hand_operation_has_the_same_parameters_in_both_doors(exposure, cl
 def test_no_door_has_a_command_the_other_lacks(exposure, cli, contract):
     scopes = {exposed.scope for exposed in exposure.classes.values()}
     scopes |= {path.strip("/") for path in exposure.hand_paths}
-    assert set(cli.commands) == scopes
+    # The add group of a writable project is not a command of a class or a hand operation.
+    assert {name for name, command in cli.commands.items() if not isinstance(command, click.Group)} == scopes
     assert set(contract["paths"]) == {f"/{scope}" for scope in scopes}
+
+
+def test_every_class_that_one_door_stores_the_other_stores_too(exposure, cli, contract):
+    add = cli.commands.get("add")
+    commands = add.commands if isinstance(add, click.Group) else {}
+    posts = {path for path in exposure.by_path if "post" in contract["paths"][path]}
+    assert {f"/{scope}" for scope in commands} == posts
+    for path in posts:
+        exposed = exposure.by_path[path]
+        slots = {p for p in exposed.parameters if p.slot}
+        assert _cli_parameters(commands[exposed.scope]) == {p.python_name for p in slots} | {"from_file"}
+        assert _api_parameters(contract, path, "post") == {p.name for p in slots}
 
 
 @pytest.mark.parametrize("case", CASES, ids=case_id)

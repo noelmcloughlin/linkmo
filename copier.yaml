@@ -1,7 +1,8 @@
 # The linkmo copier template: a command line, an HTTP API and tests over a LinkML schema
 # and its data. Apply it to the root of a host project, beside the .linkml/ sidecar that
-# linkml-project-copier made. It records its answers in .copier-answers.linkmo.yml, reads
-# its defaults from the sidecar's answers, and writes nothing under .linkml/.
+# linkml-project-copier made, or to a host that keeps its schema anywhere else. It records
+# its answers in .copier-answers.linkmo.yml, reads its defaults from the sidecar's answers
+# when there are any, and writes nothing under .linkml/.
 #
 # Settings: https://copier.readthedocs.io/en/stable/configuring/
 
@@ -10,9 +11,19 @@
 sidecar_answers_file:
   type: str
   help: |
-    Where are the LinkML sidecar's copier answers, relative to the host root?
-    The next questions take their defaults from that file when it exists.
-  default: .linkml/.copier-answers.yml
+    Is the schema in a project that linkml-project-copier made? Give that project's
+    copier answers file, as a path from the root of this repository. The next questions
+    take their defaults from it. Keep the default when there is no such project.
+  # A LinkML project in .linkml/ is found first, then one at the repository's root.
+  default: >-
+    {%- set root = _copier_conf.dst_path | string | realpath -%}
+    {%- if not (root ~ '/.linkml/.copier-answers.yml') | fileglob
+           and (root ~ '/.copier-answers.yml') | fileglob
+           and _external_data.root_project.project_slug is defined -%}
+    .copier-answers.yml
+    {%- else -%}
+    .linkml/.copier-answers.yml
+    {%- endif -%}
 
 sidecar_dir:
   type: str
@@ -24,13 +35,37 @@ sidecar_found:
   default: "{{ _external_data.sidecar.project_slug is defined }}"
   when: false
 
+host_slug:
+  type: str
+  default: >-
+    {{ _copier_conf.dst_path | string | realpath | basename | lower
+       | regex_replace('[^a-z0-9]+', '_') | regex_replace('^[^a-z]+|_+$', '') }}
+  when: false
+
+schema_path:
+  type: str
+  help: |
+    Where is the LinkML schema? Give a path from the root of the repository, or
+    pkg:<package>/<path> for a schema inside an installed package.
+  default: >-
+    {%- set slug = project_slug | default(_external_data.sidecar.project_slug | default(host_slug, true), true) -%}
+    {%- if sidecar_found -%}
+    {{ (sidecar_dir ~ '/') if sidecar_dir else '' }}src/{{ slug }}/schema/{{ slug }}.yaml
+    {%- else -%}
+    schema/{{ slug }}.yaml
+    {%- endif -%}
+
 project_slug:
   type: str
-  help: The schema's slug, which names its schema file and its datamodel module
+  help: |
+    A short name for the schema, which names the project's folder, its package and its
+    command. In a linkml-project-copier repository it is that project's slug.
+  # Without a sidecar the schema file's name gives the slug, and the host folder's name
+  # does when the file's name gives none.
   default: >-
-    {{ _external_data.sidecar.project_slug
-       | default(_copier_conf.dst_path | string | realpath | basename | lower
-                 | regex_replace('[^a-z0-9]+', '_') | regex_replace('^[^a-z]+|_+$', ''), true) }}
+    {%- set stem = schema_path | basename | regex_replace('[.][^.]*$', '') | lower
+                   | regex_replace('[^-_a-z0-9]+', '_') | regex_replace('^[^a-z]+|[-_]+$', '') -%}
+    {{ _external_data.sidecar.project_slug | default(stem if stem | length > 1 else host_slug, true) }}
   validator: >-
     {% if not (project_slug | regex_search('^[a-z][-_a-z0-9]+$', ignorecase=False)) %}
     Start with a lowercase letter, then lowercase letters, digits, '-' or '_'.
@@ -38,7 +73,7 @@ project_slug:
 
 linkmo_dir:
   type: str
-  help: The folder at the host root that will hold the generated project
+  help: The folder at the root of the repository that will hold the generated project
   default: "{{ project_slug | replace('_', '-') }}-linkmo"
   # The folder's name is also the generated distribution's name, which must start and
   # end with a letter or digit (PEP 508).
@@ -46,29 +81,33 @@ linkmo_dir:
     {% if not (linkmo_dir | regex_search('^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$', ignorecase=False)) %}
     One folder name: letters, digits, '.', '_' or '-', starting and ending with a letter or digit.
     {% elif linkmo_dir == sidecar_dir %}
-    The project cannot share the sidecar's folder.
+    The project cannot share the LinkML project's folder.
     {% endif %}
 
-schema_path:
+python_package:
   type: str
-  help: |
-    Where is the LinkML schema? Give a path from the host root, or
-    pkg:<package>/<path> for a schema inside an installed package.
-  default: >-
-    {%- if _external_data.sidecar.project_slug is defined -%}
-    {{ (sidecar_dir ~ '/') if sidecar_dir else '' }}src/{{ project_slug }}/schema/{{ project_slug }}.yaml
-    {%- else -%}
-    schema/{{ project_slug }}.yaml
-    {%- endif -%}
+  help: The Python package that will hold the generated code
+  default: "{{ project_slug | replace('-', '_') }}_linkmo"
+  validator: >-
+    {% if not (python_package | regex_search('^[a-z_][a-z0-9_]*$', ignorecase=False)) %}
+    A Python package name: lowercase letters, digits and '_'.
+    {% elif python_package == project_slug %}
+    Use a name other than the schema's slug, which the schema's own package may have.
+    {% endif %}
 
 datamodel_module:
   type: str
   help: |
-    Which Python module did gen-pydantic make from the schema? The default is the
-    sidecar's own output, which the copy step generates when it is missing.
+    Which Python module does gen-pydantic make from the schema? The default is a module
+    inside the project's package or, in a linkml-project-copier repository, that
+    project's own datamodel. The copy step generates either when it is missing. An
+    installed module is left alone.
   # A slug may carry a hyphen, which no module path can, so the default writes it as
   # an underscore.
-  default: "{{ project_slug | replace('-', '_') }}.datamodel.{{ project_slug | replace('-', '_') }}_pydantic"
+  default: >-
+    {%- set slug = project_slug | replace('-', '_') -%}
+    {%- if sidecar_found -%}{{ slug }}.datamodel.{{ slug }}_pydantic
+    {%- else -%}{{ python_package }}.{{ slug }}_pydantic{%- endif -%}
   validator: >-
     {% if not (datamodel_module | regex_search('^[A-Za-z_][A-Za-z0-9_]*([.][A-Za-z_][A-Za-z0-9_]*)*$')) %}
     A dotted Python module path, such as my_schema.datamodel.my_schema_pydantic.
@@ -101,7 +140,7 @@ data_source:
 
 data_path:
   type: str
-  help: The directory of YAML instance files, as a path from the host root or pkg:<package>/<path>
+  help: The directory of YAML instance files, as a path from the root of the repository or pkg:<package>/<path>
   default: data
   when: "{{ data_source == 'yaml' }}"
 
@@ -116,6 +155,24 @@ data_object:
     {% if data_source == 'python' and not (data_object | regex_search('^[A-Za-z_][A-Za-z0-9_.]*:[A-Za-z_][A-Za-z0-9_]*$')) %}
     Give the object as module:attribute, such as my_package.data:store.
     {% endif %}
+
+writable:
+  type: bool
+  help: |
+    May the command line and the API store new records? Each record is validated by the
+    datamodel first. A YAML data directory gets one file per record, and a Python
+    object stores a record through its own create(class_name, record).
+  default: false
+  when: "{{ data_source == 'python' or not data_path.startswith('pkg:') }}"
+
+form_page:
+  type: bool
+  help: |
+    Serve a web page with a form for each class that stores records? The page is one
+    file with no build step. It loads json-editor from the jsDelivr CDN, pinned to a
+    version and a hash.
+  default: false
+  when: "{{ writable }}"
 
 requirements:
   type: yaml
@@ -167,22 +224,11 @@ command_name:
     Start with a letter, then letters, digits, '.', '_' or '-'.
     {% endif %}
 
-python_package:
-  type: str
-  help: The Python package that will hold the generated code
-  default: "{{ project_slug | replace('-', '_') }}_linkmo"
-  validator: >-
-    {% if not (python_package | regex_search('^[a-z_][a-z0-9_]*$', ignorecase=False)) %}
-    A Python package name: lowercase letters, digits and '_'.
-    {% elif python_package == project_slug %}
-    Use a name other than the schema's slug, which the sidecar's package already has.
-    {% endif %}
-
 env_prefix:
   type: str
   help: |
     The prefix of the project's environment variables, as in <PREFIX>_DATA. Choose another
-    when the host already has variables that start with it.
+    when the repository already has variables that start with it.
   default: "{{ python_package | upper }}"
   validator: >-
     {% if not (env_prefix | regex_search('^[A-Z][A-Z0-9_]*$', ignorecase=False)) %}
@@ -191,12 +237,12 @@ env_prefix:
 
 openapi_file:
   type: str
-  help: Where `just gen-openapi` publishes the API's contract, as a path from the host root
+  help: Where `just gen-openapi` publishes the API's contract, as a path from the root of the repository
   default: "{{ linkmo_dir }}/docs/openapi.json"
 
 entities_file:
   type: str
-  help: Where `just gen-ui-config` writes a web UI's entity list, as a path from the host root
+  help: Where `just gen-ui-config` writes a web UI's entity list, as a path from the root of the repository
   default: "{{ linkmo_dir }}/ui/entities.json"
 
 # === Settings ===
@@ -212,6 +258,8 @@ _answers_file: .copier-answers.linkmo.yml
 # them, so that the answers recorded here are what every later render reads.
 _external_data:
   sidecar: "{{ sidecar_answers_file }}"
+  # Read only when the file exists, to see whether a LinkML project made it.
+  root_project: .copier-answers.yml
 
 # Files the project owns once they exist: copier creates them, then leaves them alone.
 _skip_if_exists:
@@ -224,7 +272,7 @@ _skip_if_exists:
 
 # The one task runs only on the first copy, because copier runs tasks during an update
 # too, inside its temporary renders. It generates the datamodel only when the module points
-# into the sidecar and the file is missing, and it never installs anything.
+# into the sidecar or the project and the file is missing, and it never installs anything.
 _tasks:
   - command:
       - "{{ _copier_python }}"
@@ -234,7 +282,7 @@ _tasks:
 
 _message_after_copy: |
 
-  The project is in {{ linkmo_dir }}/. From the host root:
+  The project is in {{ linkmo_dir }}/. From the root of the repository:
 
     just --justfile {{ linkmo_dir }}/justfile install   # uv sync, once
     just --justfile {{ linkmo_dir }}/justfile test
@@ -245,5 +293,5 @@ _message_after_copy: |
   them, every class the root class collects is exposed. Fill in
   {{ linkmo_dir }}/tests/expected_counts.yaml as your data becomes stable.
 
-  Update this template on its own, from the host root:
+  Update this template on its own, from the root of the repository:
     copier update -a {{ _copier_conf.answers_file }} --trust

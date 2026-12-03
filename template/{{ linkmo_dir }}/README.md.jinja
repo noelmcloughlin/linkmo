@@ -1,12 +1,16 @@
 # {{ linkmo_dir }}
 
-A command line and an HTTP API over the `{{ project_slug }}` LinkML schema and its data. Both are built from the schema when they start: one command and one endpoint per exposed class, with one filter per slot of the class. Nothing is generated into this folder ahead of time, so a slot added to the schema is a filter at the next start.
+A command line and an HTTP API over the `{{ project_slug }}` LinkML schema and its data. Both are built from the schema when they start: one command and one endpoint per exposed class, with one filter per slot of the class. {% if datamodel_module.startswith(python_package ~ '.') %}Only the datamodel is generated ahead of time{% else %}Nothing is generated into this folder ahead of time{% endif %}, so a slot added to the schema is a filter at the next start.
 
-The linkmo copier template made this project{% if sidecar_found %} beside the LinkML sidecar in `{{ sidecar_dir or '.' }}/`{% endif %}. It reads the schema from `{{ schema_path }}` and the records from {% if data_source == 'yaml' %}the YAML files under `{{ data_path }}`{% else %}`{{ data_object }}`{% endif %}.
+The linkmo copier template made this project{% if sidecar_found %} beside the LinkML project in {% if sidecar_dir %}`{{ sidecar_dir }}/`{% else %}this repository{% endif %}{% endif %}. It reads the schema from `{{ schema_path }}` and the records from {% if data_source == 'yaml' %}the YAML files under `{{ data_path }}`{% else %}`{{ data_object }}`{% endif %}.
+{%- if datamodel_module.startswith(python_package ~ '.') %}
+
+The datamodel is `src/{{ datamodel_module | replace('.', '/') }}.py`, which gen-pydantic writes from the schema. Run `just gen-datamodel` after the schema changes, and commit the file.
+{%- endif %}
 
 ## Use it
 
-From the host root:
+From the root of the repository:
 
 ```bash
 just --justfile {{ linkmo_dir }}/justfile install          # uv sync, once
@@ -21,7 +25,18 @@ A `pkg:` path is read from an installed package{% if requirements %}, which `jus
 {% endif %}
 A command lists the records of its class. Give an identifier to fetch one record, any option to filter, `--count` for the number only, and `--mode api` to ask a running server instead of reading the data in the process. The API answers `GET /<class>` with the same parameters and the same JSON, and publishes its contract at `/openapi.json`.
 
-## What is yours
+{% if writable %}## Storing records
+
+`{{ command_name }} add <class>` and `POST /<class>` store one new record of a class that has an identifier. Each slot is an option of the command, and `--from-file` reads the record from a YAML or JSON file. The datamodel validates the record first. A record whose identifier is taken is refused, and so is a reference to a record the data does not hold.
+{%- if data_source == 'yaml' %} The record goes to `{{ data_path }}/<Class>-<identifier>.yaml`, a new file every time, so commit it as you commit the rest of the data.{% endif %}
+
+A POST needs the key in `{{ env_prefix }}_API_KEY`, given in the `X-API-Key` header. While no key is set every POST is refused, unless `{{ env_prefix }}_ALLOW_UNAUTHENTICATED_WRITES=1`, which is for a trusted network. The command line in local mode needs no key.
+{%- if form_page %}
+
+After `just serve`, http://localhost:8000/forms is a page with a form for each of those classes. It loads its form library from the jsDelivr CDN.
+{%- endif %}
+
+{% endif %}## What is yours
 
 The template created these files once and never overwrites them:
 
@@ -30,4 +45,4 @@ The template created these files once and never overwrites them:
 - `tests/expected_counts.yaml` lists the questions your data must answer and how many records each returns.
 - `project.justfile` holds your own recipes.
 
-Everything else follows the template. Run `copier update -a .copier-answers.linkmo.yml --trust` from the host root to bring in a new version. It updates this template on its own{% if sidecar_found %} and does not touch the sidecar{% endif %}.
+Everything else follows the template. Run `copier update -a .copier-answers.linkmo.yml --trust` from the root of the repository to bring in a new version. It updates this template on its own{% if sidecar_found %} and does not touch the LinkML project{% endif %}.
