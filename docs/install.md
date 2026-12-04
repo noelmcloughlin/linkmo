@@ -1,6 +1,6 @@
 # Install
 
-linkmo installs into a repository that holds a LinkML schema. The [README](https://github.com/noelmcloughlin/linkmo#readme) then shows how to use the project.
+linkmo installs into a repository that holds a LinkML schema. [Use](usage.md) then shows what the project does.
 
 ## Quick start
 
@@ -37,7 +37,7 @@ copier copy --trust gh:noelmcloughlin/linkmo .
 
 - **Where the schema is.** Copier looks for a linkml-project-copier answers file in `.linkml/`, then at the root, and takes the schema, the slug and the datamodel from it. With a schema file anywhere else, name it: `-d schema_path=model/pets.yaml`.
 - **Which release.** Copier takes the latest release. `--vcs-ref v0.4.0` pins one.
-- **The questions.** `--defaults` takes every default. The README lists [the questions](https://github.com/noelmcloughlin/linkmo#the-questions).
+- **The questions.** `--defaults` takes every default. [The questions](questions.md) lists them.
 - **`--trust`** lets copier run its one task, which writes the datamodel when it is missing.
 
 Commit the folder, `.copier-answers.linkmo.yml` and, if copier wrote it, the datamodel.
@@ -70,7 +70,7 @@ The recipe looks for gen-pydantic in these places, in order:
 
 When none of them runs it, uv runs it from the project's docs dependency group. Commit the datamodel, so the project runs where LinkML is not installed.
 
-Run `just gen-datamodel` again whenever the schema changes.
+When the schema changes, run `just gen-datamodel` and `just test`, and commit the datamodel.
 
 ## A schema or data inside an installed package
 
