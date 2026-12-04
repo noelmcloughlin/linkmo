@@ -2,7 +2,7 @@
 type: Policy
 id: https://noelmcloughlin.github.io/linkmo/knowledge/policies/security-policy
 title: Security policy
-description: "linkmo's security policy: report a vulnerability through GitHub's private vulnerability reporting, only the latest release receives fixes, what runs when the template is applied, what a generated project exposes, what holds each workflow, and three repository settings not yet in force."
+description: "linkmo's security policy: report a vulnerability through GitHub's private vulnerability reporting, only the latest release receives fixes, what runs when the template is applied, what a generated project exposes, what holds each workflow, and the repository settings that guard `main`, the release tags and the release."
 genre: reference
 resource: SECURITY.md
 sources:
@@ -18,8 +18,8 @@ references:
   - https://noelmcloughlin.github.io/linkmo/knowledge/services/release-workflow
 generated:
   by: process:ktl-librarian
-  at: "2026-12-03T23:44:49Z"
-  revision: "c7507afa656d33eae8d049c75610daa34045cc4f"
+  at: "2026-12-04T00:29:38Z"
+  revision: "sha256:70b394822e1460fdba006257ee078fc77ffabf4eeb7c589ba32b9c99a62d0f08"
 status: draft
 ---
 
@@ -41,8 +41,15 @@ Copier needs `--trust` for one task, which runs only on the first copy. It runs 
 
 ## What holds the automation
 
-Every workflow declares `permissions: {}` at the top, pins its actions to commit SHAs, and runs harden-runner in audit mode. Three repository settings are not yet in force: required reviewers on the `release` Environment, private vulnerability reporting, and a rule blocking deletion and force-pushes on `main`.
+Every workflow declares `permissions: {}` at the top, pins its actions to commit SHAs that Dependabot keeps current, and runs harden-runner in audit mode. The test, link, lint and registrar workflows run under read-only tokens. The librarian's agent never holds a write token, and its patch reaches the bundle only through a pull request the maintainer merges. Only the `attach` job of `knowledge-release.yaml` can write, only `publish` and `push-workflows` hold the sync's token, and only `deploy` holds the website's Pages scopes. The release job runs only on a push to `main`, in the `release` Environment, which waits for the maintainer's approval.
 
-linkml-project-copier, copier, LinkML, FastAPI and Datasette are reported to their own projects.
+Repository settings add these guards:
+
+- GitHub runs no action that is not pinned to a commit.
+- A ruleset on `main` blocks deletion and force-pushes and requires linear history.
+- A ruleset on `v*` tags stops a release tag from being moved or deleted.
+- Private vulnerability reporting, secret scanning with push protection, and Dependabot security updates are on.
+
+linkml-project-copier, copier, LinkML, FastAPI and Datasette are reported to their own projects. The files a generated project owns once they exist are their owner's.
 
 [^security.md]: SECURITY.md, the section "Supported versions"
