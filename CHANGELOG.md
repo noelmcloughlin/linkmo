@@ -6,6 +6,8 @@ A version is a git tag, which copier records in each host's `.copier-answers.lin
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-04
+
 ### Added
 
 - **`just fetch-assets` copies the scripts of `/docs`, `/redoc`, `/scalar` and `/forms` from an npm registry or package files, and the server then serves them in place of the jsDelivr CDN.**
