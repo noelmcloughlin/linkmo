@@ -32,6 +32,37 @@ updates:
         patterns:
           - "*"
 
+  # The knowledge bundle's toolkit (.lokf/pyproject.toml and uv.lock). A
+  # major bump of lokf can require changes to the concepts, so read these.
+  # The ktl pin moves with the KTL template copies, in knowledge-sync.yaml's
+  # pull request, never alone.
+  - package-ecosystem: uv
+    directory: "/.lokf"
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "chore(lokf)"
+    ignore:
+      - dependency-name: ktl
+    groups:
+      lokf:
+        patterns:
+          - "*"
+
+  # The knowledge website's build tools, Hugo and Pagefind
+  # (website/pyproject.toml and uv.lock). knowledge-website.yaml builds each
+  # bump and checks every link.
+  - package-ecosystem: uv
+    directory: "/website"
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "chore(website)"
+    groups:
+      website:
+        patterns:
+          - "*"
+
   # The release job's tools, which .release/package-lock.json pins
   # with every package they pull in.
   # Outside .github/, where Dependabot may change nothing but workflows.
