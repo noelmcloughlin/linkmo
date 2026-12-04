@@ -1,12 +1,12 @@
 # Use
 
-This page follows the `pets` project that the [README](https://github.com/noelmcloughlin/linkmo#quick-start)'s quick start makes. Each command runs inside `pets-linkmo`. `just --list` shows every recipe.
+This page shows what a linkmo project does. It follows the `pets` project that the [README](https://github.com/noelmcloughlin/linkmo#quick-start)'s quick start makes. Each command runs inside `pets-linkmo`. `just --list` shows every recipe.
 
 ## Add records
 
-The project reads the YAML files under `data/` at the root, or the folder the `data_path` answer names. A class-named file, such as `Dog-rex.yaml`, holds one record of that class or a list of them. Any other file holds an instance of the schema's `tree_root` class, whose multivalued slots list the records, such as `animals:` and `people:`.
+The project reads the YAML files under `data/` at the root, or under the folder that the `data_path` answer names. A file named after a class, such as `Dog-rex.yaml`, holds one record of that class or a list of them. Any other file holds an instance of the schema's `tree_root` class, whose multivalued slots list the records, such as `animals:` and `people:`.
 
-Two records with the same identifier are merged when one record's class is the other's class or an ancestor of it, so a second file can add to a record. A record the datamodel rejects is left out and reported under `validation_errors`.
+Two records with the same identifier are merged when one record's class is the other's class or an ancestor of it, so a second file can add to a record. A record that the datamodel rejects is left out and reported under `validation_errors`.
 
 To read records from code, answer `data_source` with `python`, and `data_object` with `module:attribute`, which names an object that has `query(class_name, **filters)`.
 
@@ -28,7 +28,7 @@ curl 'localhost:8000/animal?species=dog'
 
 ## Choose what is exposed
 
-By default the exposed classes are the ones the `tree_root` class lists, or every concrete class if there is none. `just exposure` prints them. Copy the list into `exposure.yaml` to choose classes, paths and labels.
+By default the exposed classes are the ones that the `tree_root` class lists, or every concrete class if there is none. `just exposure` prints them. Copy the list into `exposure.yaml` to choose classes, paths and labels.
 
 `exposure.yaml` also binds your own operations to paths. Each is a function in `src/pets_linkmo/hand.py`, which starts with `summary`, a count of each class's records.
 
@@ -49,7 +49,7 @@ curl -X POST localhost:8000/animal -H "X-API-Key: $PETS_LINKMO_API_KEY" --json '
 - The datamodel checks the record as it checks one read from a file. A record is refused when its identifier is taken, or when a reference names no record of an exposed class.
 - The record is written to the data folder as a new file, `<Class>-<identifier>.yaml`, so git keeps the history. A Python data source stores it through its own `create(class_name, record)`. The answer is `{"item", "stored"}`.
 - A POST needs the key in `PETS_LINKMO_API_KEY`, sent as `X-API-Key`. With no key set, every POST is refused unless `PETS_LINKMO_ALLOW_UNAUTHENTICATED_WRITES=1`, which is for a trusted network. The command line writes the file itself and needs no key.
-- A running server shows a record it stored straight away. It shows a file added another way after a restart.
+- A running server shows a record as soon as it stores it. It shows a file added another way after a restart.
 
 ### A web form
 

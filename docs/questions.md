@@ -1,11 +1,11 @@
 # The questions
 
-Copier asks these at the copy. `--defaults` takes every default, and `-d <question>=<answer>` gives one answer. Each item names a question, then gives its default or what the answer holds.
+Copier asks these questions at the copy. `--defaults` takes every default, and `-d <question>=<answer>` gives one answer. Each item names a question, then gives its default or what the answer holds.
 
 - `sidecar_answers_file`: the LinkML project's answers file, found in `.linkml/` or at the root. Give `-d sidecar_answers_file=<path>` for one elsewhere.
 - `schema_path`: the schema, from the root, or `pkg:<package>/<path>` inside an installed package.
 - `project_slug`: the LinkML project's name, else the schema file's. It names the folder, the package and the command.
-- `linkmo_dir`, `python_package`: `<slug>-linkmo` and `<slug>_linkmo`.
+- `linkmo_dir` and `python_package`: `<slug>-linkmo` and `<slug>_linkmo`.
 - `datamodel_module`: the LinkML project's `<slug>.datamodel.<slug>_pydantic`, else `<package>.<slug>_pydantic`, or any installed module.
 - `root_class`: empty for the class the schema marks `tree_root`.
 - `exposure_file`: `exposure.yaml`.

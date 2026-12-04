@@ -1,6 +1,6 @@
 # Install
 
-linkmo installs into a repository that holds a LinkML schema. [Use](usage.md) then shows what the project does.
+This page shows how to install linkmo into a repository that holds a LinkML schema. [Use](usage.md) then shows what the project does.
 
 ## Quick start
 
@@ -13,7 +13,7 @@ just install
 just test
 ```
 
-`pets-linkmo` is the folder copier names after your schema, `<slug>-linkmo`.
+`pets-linkmo` is the folder that copier names after your schema, `<slug>-linkmo`.
 
 ## What you need
 
@@ -49,7 +49,7 @@ cd pets-linkmo
 just install
 ```
 
-`just install` runs `uv sync --inexact --group dev`, which installs the project and its test tools into `pets-linkmo/.venv`. `--inexact` leaves the rest of the environment alone, so the project can be a member of your repository's own uv workspace.
+`just install` runs `uv sync --inexact --group dev`, which installs the project and its test tools into `pets-linkmo/.venv`. `--inexact` leaves the rest of the environment alone, so the project can be a member of your repository's uv workspace.
 
 The browse and docs recipes need linkml beside the project. uv installs their dependency groups the first time `just browse` or `just gen-doc` runs.
 
@@ -76,7 +76,7 @@ When the schema changes, run `just gen-datamodel` and `just test`, and commit th
 
 Answer `schema_path` or `data_path` with `pkg:<package>/<path>`. Copier then asks `requirements`, the distributions that install those packages, such as `[ai-atlas-nexus]`, and adds them to the project's dependencies.
 
-To run the project on another environment that has the packages already, answer `[]` and set `LINKMO_PYTHON` to that environment's Python:
+To run the project in another environment that already has the packages, answer `[]` and set `LINKMO_PYTHON` to that environment's Python:
 
 ```bash
 export LINKMO_PYTHON=/path/to/env/bin/python
@@ -93,10 +93,10 @@ just --justfile pets-linkmo/justfile test
 
 ## Update
 
-With everything committed, from the root:
+Commit everything, then run from the root:
 
 ```bash
 copier update -a .copier-answers.linkmo.yml --trust
 ```
 
-Without `-a`, copier updates the linkml-project-copier project instead. `just update-template` runs the same update from inside the project, keeping every answer. The update leaves the files that are yours alone; [Architecture](architecture.md) lists them.
+Without `-a`, copier updates the linkml-project-copier project instead. `just update-template` runs the same update from inside the project, keeping every answer. The update leaves the files that are yours alone. [Architecture](architecture.md) lists them.
