@@ -15,6 +15,9 @@ generated:
   at: "2026-12-04T00:45:24Z"
   revision: "sha256:f5a11d38e64ea40d0b0d694e0020d0af15f636a4254463ceda67a527ad03b990"
 status: draft
+verified:
+  - by: process:ktl-librarian
+    at: "2026-12-04T00:51:08Z"
 ---
 
 # Overview
