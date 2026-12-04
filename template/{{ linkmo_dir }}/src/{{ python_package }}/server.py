@@ -15,10 +15,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from . import settings
+from . import json_editor, settings
 from .api_kernel import (
     publish_overlay,
     register_class_endpoints,
@@ -155,10 +155,8 @@ def scalar_reference():
 
 # A writable project serves a form schema for each class that stores records, which its
 # form page and any other web UI draw. The form page is one file with no build step. Its
-# form library, json-editor, comes from a CDN at a pinned version, and the browser checks
-# the file against the hash. Change the version and the hash together.
-JSON_EDITOR_URL = "https://cdn.jsdelivr.net/npm/@json-editor/json-editor@2.17.4/dist/jsoneditor.js"
-JSON_EDITOR_INTEGRITY = "sha384-tFqXnzz4Fmjc2hvJ1bNbE4zovNWw+xov06nLRHI2xH79OpnpndYadTVOZ9TFWhjF"
+# form library, json-editor, comes from the project's own copy when `just fetch-json-editor`
+# has made one, else from a CDN, and the browser checks either against the pinned hash.
 
 if settings.WRITABLE:
 
@@ -176,16 +174,24 @@ if settings.WRITABLE:
 
 if settings.WRITABLE and settings.FORM_PAGE:
 
+    @app.get("/forms/jsoneditor.js", include_in_schema=False)
+    def form_library():
+        if not json_editor.LOCAL_COPY.is_file():
+            raise HTTPException(status_code=404, detail="No copy of json-editor; run just fetch-json-editor")
+        return FileResponse(json_editor.LOCAL_COPY, media_type="text/javascript")
+
     @app.get("/forms", include_in_schema=False)
     def form_page():
         """The form page. Its policy lets it run its own script and json-editor's, and
         talk to this server, and nothing else."""
         nonce = secrets.token_urlsafe(16)
+        local = json_editor.LOCAL_COPY.is_file()
+        url, source = ("forms/jsoneditor.js", "'self'") if local else (json_editor.CDN_URL, json_editor.CDN_URL)
         page = (settings.PACKAGE_DIR / "forms.html").read_text(encoding="utf-8")
-        for mark, value in (("URL", JSON_EDITOR_URL), ("INTEGRITY", JSON_EDITOR_INTEGRITY)):
+        for mark, value in (("URL", url), ("INTEGRITY", json_editor.INTEGRITY)):
             page = page.replace(f"__JSON_EDITOR_{mark}__", value)
         policy = (
-            f"default-src 'none'; connect-src 'self'; script-src 'nonce-{nonce}' {JSON_EDITOR_URL}; "
+            f"default-src 'none'; connect-src 'self'; script-src 'nonce-{nonce}' {source}; "
             "style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
         )
         return HTMLResponse(page.replace("__NONCE__", nonce), headers={"Content-Security-Policy": policy})

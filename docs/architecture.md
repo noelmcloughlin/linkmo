@@ -56,6 +56,7 @@ FastAPI's `/openapi.json` is the API's contract, with one `Envelope_<Class>` com
 
 - **`hand.py`** holds your own operations. The exposure file's overlay binds a path to a function with `operationId: hand.<function>`, and both the command line and the API offer it. It starts with `summary`, a count of each class's records.
 - **`forms.py`** builds a JSON Schema form for each class that stores records, from the schema. With the `form_page` answer, `forms.html` draws them at `/forms`.
+- **`json_editor.py`** pins json-editor's version and hash. `just fetch-json-editor` runs it to copy the library into `vendor/`, and the form page then loads it from the server rather than the CDN.
 - **`browse.py`** builds a SQLite database and its Datasette metadata from the schema and the records. Its tables come from LinkML's `SQLTableGenerator`, one per class, with a foreign key for each reference.
 - **`examples.py`** writes one example record per concrete class, for gen-doc's class pages.
 

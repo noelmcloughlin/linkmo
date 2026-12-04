@@ -53,7 +53,7 @@ curl -X POST localhost:8000/animal -H "X-API-Key: $PETS_LINKMO_API_KEY" --json '
 
 ### A web form
 
-`/forms/<command>.json` is a JSON Schema form for each class that stores records, listed at `/forms/index.json`. Answer `form_page` with `true`, and `http://localhost:8000/forms` draws those forms, lists the records and stores what you enter. The page loads [json-editor](https://github.com/json-editor/json-editor) from the jsDelivr CDN, so it needs the network.
+`/forms/<command>.json` is a JSON Schema form for each class that stores records, listed at `/forms/index.json`. Answer `form_page` with `true`, and `http://localhost:8000/forms` draws those forms, lists the records and stores what you enter. The page loads [json-editor](https://github.com/json-editor/json-editor) from the jsDelivr CDN. To serve it from the project instead, run `just fetch-json-editor`. It copies the pinned release from the registry npm is set up to use, or from a registry address or `.tgz` file you name, and keeps the copy only when its hash matches. The copy goes to `vendor/`, which git ignores, so run it wherever the project is installed.
 
 ## Browse and publish
 

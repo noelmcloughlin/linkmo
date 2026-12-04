@@ -33,7 +33,7 @@ A command lists the records of its class. Give an identifier to fetch one record
 A POST needs the key in `{{ env_prefix }}_API_KEY`, given in the `X-API-Key` header. While no key is set every POST is refused, unless `{{ env_prefix }}_ALLOW_UNAUTHENTICATED_WRITES=1`, which is for a trusted network. The command line in local mode needs no key.
 {%- if form_page %}
 
-After `just serve`, http://localhost:8000/forms is a page with a form for each of those classes. It loads its form library from the jsDelivr CDN.
+After `just serve`, http://localhost:8000/forms is a page with a form for each of those classes. It loads its form library from the jsDelivr CDN, or from the server after `just fetch-json-editor`.
 {%- endif %}
 
 {% endif %}## What is yours

@@ -12,7 +12,7 @@ import json
 import pytest
 import yaml
 
-from {{ python_package }} import settings
+from {{ python_package }} import json_editor, settings
 from {{ python_package }}.handlers import jsonable
 from {{ python_package }}.schema import slot_key, subclasses
 from {{ python_package }}.sources import load_source, reset_source
@@ -129,3 +129,18 @@ def test_the_form_page_is_served_only_when_the_project_asks_for_it(client):
     policy = page.headers["content-security-policy"]
     nonce = policy.split("'nonce-", 1)[1].split("'", 1)[0]
     assert f'<script nonce="{nonce}">' in page.text
+
+
+def test_the_form_page_loads_json_editor_from_the_server_once_the_project_has_a_copy(client, monkeypatch, tmp_path):
+    if not settings.FORM_PAGE:
+        pytest.skip("the project serves no form page")
+    monkeypatch.setattr(json_editor, "LOCAL_COPY", tmp_path / "jsoneditor.js")
+    page = client.get("/forms")
+    assert json_editor.CDN_URL in page.text and json_editor.CDN_URL in page.headers["content-security-policy"]
+    assert client.get("/forms/jsoneditor.js").status_code == 404
+    json_editor.LOCAL_COPY.write_text("// json-editor", encoding="utf-8")
+    page = client.get("/forms")
+    assert 'src="forms/jsoneditor.js"' in page.text and json_editor.CDN_URL not in page.text
+    assert "script-src 'nonce-" in page.headers["content-security-policy"]
+    assert "'self'; style-src" in page.headers["content-security-policy"]
+    assert client.get("/forms/jsoneditor.js").text == "// json-editor"

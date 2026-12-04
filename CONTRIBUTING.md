@@ -21,7 +21,7 @@ This page is a checklist for work on the template. The code's comments and docst
 
 - Actions are pinned to commit SHAs, with the version in a trailing comment. Dependabot bumps them.
 
-- The form page pins json-editor by version and hash in `server.py`. Change both together. The hash is `openssl dgst -sha384 -binary jsoneditor.js | openssl base64 -A` over the file the CDN serves.
+- The form page pins json-editor by version and hash in `json_editor.py`. Change both together. The hash is `openssl dgst -sha384 -binary jsoneditor.js | openssl base64 -A` over the file the CDN serves.
 
 - Write comments, docs and messages in plain prose: full sentences, no arrows. `lint-and-docs.yaml` runs ShellCheck, actionlint, markdownlint and codespell.
 
