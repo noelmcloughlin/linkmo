@@ -15,7 +15,7 @@ dependencies = [
     "lokf[build,shacl]>=0.10.0",
     # The recipe runner the workflows use, pinned here so uv.lock checks it
     # by hash; keep the version in step with the workflows' uvx fallback.
-    "rust-just==1.47.0",
+    "rust-just==1.59.0",
     # The skills: the librarian workflow installs ktl-librarian from this
     # package, and the weekly sync moves the pin to each release.
     "ktl==0.72.0",
