@@ -36,6 +36,11 @@ default:
 install:
     uv sync --inexact --group dev
 
+# Copy the pages' scripts from npm's registry, or from a registry, .tgz files or folder named, to serve them
+[group('project')]
+fetch-assets *sources:
+    {{ python }} -m {{ package }}.web_assets {{ sources }}
+
 # Update this template on its own answers file, from the host root
 [group('project')]
 update-template:

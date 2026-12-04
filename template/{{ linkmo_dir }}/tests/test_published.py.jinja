@@ -12,6 +12,7 @@ import json
 import pytest
 from linkmo_cases import load_script
 
+from {{ python_package }} import settings, web_assets
 from {{ python_package }}.settings import entities_path, openapi_path
 
 CONTRACT = openapi_path()
@@ -57,3 +58,25 @@ def test_the_references_are_served(client):
         assert "text/html" in response.headers["content-type"], path
     assert client.get("/health").json() == {"status": "ok"}
     assert client.get("/ready").status_code == 200
+
+
+def test_the_references_load_their_scripts_from_the_server_once_the_project_has_copies(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(web_assets, "ASSET_DIR", tmp_path)
+    pages = {"/docs": ["swagger-ui-bundle.js", "swagger-ui.css"], "/redoc": ["redoc.standalone.js"], "/scalar": ["scalar.js"]}
+    for path, names in pages.items():
+        assert all(web_assets.ASSETS[name].cdn in client.get(path).text for name in names), path
+    assert client.get("/assets/scalar.js").status_code == 404
+    for name in web_assets.ASSETS:
+        (tmp_path / name).write_text(f"/* {name} */", encoding="utf-8")
+    for path, names in pages.items():
+        page = client.get(path).text
+        assert all(f"assets/{name}" in page for name in names), path
+        # The page names no other host, for a script, a style, a font or an icon.
+        assert "https://" not in page, path
+    assert client.get("/assets/scalar.js").text == "/* scalar.js */"
+    assert client.get("/assets/no-such-file.js").status_code == 404
+    # `just fetch-assets` fetches json-editor only for a project that serves the form page.
+    fetched = {asset.name for asset in web_assets.served()}
+    assert ("jsoneditor.js" in fetched) == (settings.WRITABLE and settings.FORM_PAGE)
+    assert fetched >= {"swagger-ui-bundle.js", "swagger-ui.css", "redoc.standalone.js", "scalar.js"}
+

@@ -8,6 +8,7 @@ A version is a git tag, which copier records in each host's `.copier-answers.lin
 
 ### Added
 
+- **`just fetch-assets` copies the scripts of `/docs`, `/redoc`, `/scalar` and `/forms` from an npm registry or package files, and the server then serves them in place of the jsDelivr CDN.**
 - **A knowledge bundle in `.lokf/knowledge/` describes the template in 27 draft concepts, with the [Knowledge Trust Ladder (KTL) v0.72.0](https://github.com/noelmcloughlin/knowledge-trust-ladder/releases/tag/v0.72.0) workflows that check, refresh, release and sync it.**
 - **A website for the bundle, built with Hugo from `website/`, is published to GitHub Pages by `knowledge-website.yaml`.**
 - **The README shows the KTL scorecard badge.**
