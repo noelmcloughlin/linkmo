@@ -1,0 +1,109 @@
+# AI Covenant
+
+This covenant establishes community norms for responsible AI use in the project. It aims to maintain trust, quality, and accountability while embracing AI as a useful tool.
+
+It applies to this repository, <https://github.com/noelmcloughlin/linkmo>.
+
+## Core Principle: You Own Your Contributions
+
+**Everything you contribute is yours, regardless of what tools helped create it.**
+
+When you submit code, documentation, issues, or comments with AI assistance, you are the author. You are responsible for:
+
+- Understanding what you are submitting
+- Verifying correctness and appropriateness
+- Defending and explaining your choices during review
+- Ensuring it meets project standards
+
+Do not submit anything you cannot fully stand behind.
+
+## A note specific to this project
+
+linkmo is a copier template. What is under `template/` is written into every repository that applies it, and reaches each of them again at its next `copier update`. That makes one failure mode worse here than elsewhere. An AI-generated change to the template that renders but was never run is not a style problem: it is broken code in other people's repositories.
+
+So, for any change under `template/` or to `copier.yaml`, run the tests with `LINKMO_TEST_PYTHON` set, as [CONTRIBUTING.md](CONTRIBUTING.md) says, so that the generated project runs as well as renders. For a change to `.lokf/knowledge/`, cite the file each claim rests on. "The model said so" is not a source.
+
+## AI-Assisted Code Reviews
+
+AI review tools, such as Claude, Copilot and CodeRabbit, provide **automated quality checks, not human reviews**.
+
+- AI comments are suggestions, not requirements
+- PR owners may close AI comments without response
+- Human reviewers may use AI feedback to inform their own review
+- A PR still requires human approval regardless of AI feedback
+
+## AI-Assisted Discussions
+
+AI tools can be helpful **thinking aids** when preparing to participate in [issues](https://github.com/noelmcloughlin/linkmo/issues).
+
+They may be used to:
+
+- Clarify your own thinking before engaging
+- Explore alternative framings or options
+- Help draft *your* contribution for clarity and structure
+
+However, discussions exist to **surface, negotiate, and consolidate human judgement**. They are not a channel for autonomous or proxy AI participation.
+
+**AI systems MUST NOT be used to directly post comments, replies, or messages** in:
+
+- GitHub issues or discussions
+- Shared Slack channels
+- Project mailing lists or email threads
+
+All discussion contributions must reflect a **human position** that the author is prepared to explain, revise, and defend. Posting AI-generated commentary as an independent “voice” undermines trust, accountability, and the purpose of deliberation.
+
+In short:
+
+- AI may *support* participation
+- Humans must *own* participation
+
+## Repository-Owned Agent Automation
+
+Some of what runs here is not "a person using an AI tool". The scheduled librarian, `knowledge-librarian.yaml`, runs an LLM agent that reads this repository and proposes changes to the knowledge bundle on its own initiative, with no one drafting alongside it in real time. The core principle above still applies. Here is what it means in that case:
+
+- **Identity.** Such an agent commits as either a clearly labeled bot identity (here, `knowledge-librarian[bot]`) or the maintainer who invoked it interactively, never both. A bot identity already discloses what produced the change, so it carries no further trailer. A commit made under a maintainer's identity carries no AI co-authorship trailer either, for the same reason the "Not required" section below discourages one generally.
+- **Review, always.** Every change such an agent proposes arrives as a pull request, never a direct push to the default branch, and requires a human maintainer's approval before merge. This is the "AI-Assisted Code Reviews" rule above, extended to AI-*authored* changes: an agent's own review of its own work, or one agent approving another's, does not satisfy it.
+- **Least privilege, enforced.** The scheduled librarian runs in a read-only job with no git credentials on disk and hands its proposed change to a separate privileged job that runs no agent code (see [SECURITY.md](SECURITY.md)). The "edit only `.lokf/knowledge/`" contract is checked after the agent runs, not merely requested of it.
+- **Verdicts must be real.** A skill that records a person's judgment (for instance, `ktl-curator` writing a `verified: human:<id>` event) may write only what that person actually said about that specific item, in that session, never inferred, batched, or supplied by the agent itself. That constraint is what keeps a label like "confirmed by a person" meaningful rather than something an agent could award itself.
+
+None of this relaxes anything above: an agent's output is nobody's contribution until a human has reviewed and approved it into the repository.
+
+## When to Disclose AI Assistance
+
+**Required disclosure:**
+
+- Attribute the idea to AI when proposing bug fixes or changes to code you do not fully understand, so reviewers can assess appropriately.
+- Say when AI drafted a change under `template/`, and that the generated project's tests ran, as described above.
+
+**Appreciated transparency:**
+
+- When brainstorming solutions, distinguish between "AI suggests X" and "I recommend X based on my expertise". This helps the community prioritize ideas.
+
+**Not required:**
+
+- Routine use of AI for writing code, issues, or PR descriptions.
+- AI co-authorship in commit messages. This is actively discouraged.
+
+## What This Means in Practice
+
+| Situation | Guidance |
+| --- | --- |
+| Writing code with Copilot/Claude | No disclosure needed; you own the result |
+| Submitting AI-suggested fix you fully understand | No disclosure needed |
+| Submitting AI-suggested fix in unfamiliar code | Disclose AI origin for reviewer context |
+| Changing the template under `template/` | Run the generated project's tests, whoever drafted it |
+| Drafting issue or PR description with AI | No disclosure needed; ensure it's accurate |
+| Brainstorming in discussions | Say which ideas are AI-generated and which are your own |
+| Receiving AI review comments | Address or close at your discretion |
+
+## Trust and Accountability
+
+This covenant is built on trust. By contributing, you agree that:
+
+1. You will not submit AI-generated content without reviewing it
+2. You will take responsibility for any issues arising from your contributions
+3. You will be honest about the origins of ideas when it matters for review quality
+
+---
+
+*This covenant may evolve as AI tools and community needs change. It is adapted from the [Knowledge Trust Ladder AI Covenant](https://github.com/noelmcloughlin/knowledge-trust-ladder/blob/main/AI_COVENANT.md), itself adapted from the [LinkML AI Covenant](https://github.com/linkml/linkml/blob/main/AI_COVENANT.md). Feedback and suggestions are welcome.*

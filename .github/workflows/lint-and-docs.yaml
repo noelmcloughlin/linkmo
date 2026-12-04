@@ -1,0 +1,149 @@
+name: Lint & docs
+
+# Static checks for the shell scripts, the workflows and the Markdown. The
+# template's tests are test.yaml's, the links links.yaml's, and the knowledge
+# bundle's form knowledge-registrar.yaml's.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: lint-and-docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-scripts:
+    name: Lint shell scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Runs the runner image's shellcheck on tracked shell scripts and on
+      # executables with no extension whose first line names a shell.
+      - name: ShellCheck
+        run: |
+          if ! command -v shellcheck >/dev/null; then
+            echo "::error::This runner has no shellcheck. GitHub's Ubuntu images carry it; on another runner, install it first."
+            exit 1
+          fi
+          shellcheck --version
+          files=()
+          while IFS= read -r -d '' f; do
+            [[ -f $f && ! -L $f ]] || continue
+            case ${f##*/} in
+              *.sh | *.bash | *.ksh | *.shlib) files+=("$f") ;;
+              *.*) ;;
+              *)
+                if [[ -x $f ]] && head -n1 "$f" | grep -Eq '^#! */[^ ]*/(env *)?[abk]*sh'; then
+                  files+=("$f")
+                fi
+                ;;
+            esac
+          done < <(git ls-files -z)
+          if ((${#files[@]})); then
+            printf 'Checking %s\n' "${files[@]}"
+            shellcheck --format=gcc "${files[@]}"
+          fi
+
+  lint-workflows:
+    name: Lint GitHub Actions workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: actionlint
+        uses: docker://rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 # v1.7.12
+        with:
+          # actionlint 1.7.12 predates the copilot-requests scope that
+          # knowledge-librarian.yaml requests. Drop the flag once a release
+          # knows it.
+          args: -color -ignore copilot-requests
+
+  word-budgets:
+    name: Hold the governance files to their word budgets
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # CONTRIBUTING.md is a checklist and SECURITY.md a policy. A rule's
+      # reasoning goes beside the code it explains.
+      - name: Count words
+        run: |
+          status=0
+          for pair in CONTRIBUTING.md:1000 SECURITY.md:900; do
+            file="${pair%%:*}"; budget="${pair##*:}"
+            words="$(wc -w < "$file")"
+            if [ "$words" -gt "$budget" ]; then
+              echo "::error file=$file::$file has $words words, over its budget of $budget. Move the reasoning beside the code it explains and link to it."
+              status=1
+            else
+              echo "$file: $words of $budget words"
+            fi
+          done
+          exit "$status"
+
+  markdown:
+    name: Lint Markdown and spelling
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: markdownlint
+        uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
+        with:
+          globs: '**/*.md'
+          config: .markdownlint-cli2.jsonc
+
+      - name: codespell
+        uses: codespell-project/actions-codespell@e3258cca84ce02b0bb36a3d41f2c18f719a0cc1a # v2.4.3
+        with:
+          path: '**/*.md'
+          # knowledge_bundle is the same files as .lokf/knowledge.
+          skip: knowledge_bundle
+          # connexion is a web framework's name.
+          ignore_words_list: connexion

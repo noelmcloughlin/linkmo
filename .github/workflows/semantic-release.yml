@@ -140,6 +140,7 @@ jobs:
     environment: release
     permissions:
       contents: write
+      actions: write # dispatch knowledge-release.yaml for the new tag
     steps:
       - name: Harden the runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -180,3 +181,20 @@ jobs:
           GIT_COMMITTER_NAME: github-actions[bot]
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
         run: .release/node_modules/.bin/semantic-release
+
+      # The release above is made with GITHUB_TOKEN, and GitHub starts no
+      # workflow from an event that token causes, so knowledge-release.yaml's
+      # release trigger never fires here. A dispatch is the one exception, so
+      # once KNOWLEDGE_RELEASE_ENABLED turns that workflow on, this step asks
+      # for the bundle zip directly, built from the tag. semantic-release
+      # commits and tags in this checkout, so the new tag is on HEAD. A run
+      # that released nothing leaves HEAD untagged, and the step stops there.
+      - name: Attach the knowledge bundle
+        if: vars.KNOWLEDGE_RELEASE_ENABLED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(git tag --points-at HEAD --list 'v*' | head -n 1)"
+          if [ -z "$tag" ]; then echo "No release this run, so no bundle to attach."; exit 0; fi
+          gh workflow run knowledge-release.yaml --ref "$tag" -f tag="$tag" \
+            || { echo "::error::$tag is released, but the bundle zip was not requested. Run the Knowledge Release workflow by hand with tag=$tag."; exit 1; }

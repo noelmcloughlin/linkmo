@@ -1,0 +1,189 @@
+name: Knowledge website
+
+# Builds the site in website/ (or in ktl-website/, where website/ was another
+# site's) from the knowledge bundle, the README, SPEC.md, docs/, the figures,
+# the changelog and a LinkML schema, each when the repository has it, and
+# publishes the default branch's build to GitHub Pages. A pull request that
+# touches any of them gets the same build, link check included, and no
+# deployment. A weekly run rebuilds the site from the default branch. It
+# catches what no push to the paths below brings, such as the changelog's
+# promotion, whose commit skips CI. The site folder's README.md says what
+# each page is built from. The ktl-website skill installed both.
+#
+# Two jobs, for least privilege. `build` runs the third-party tools, Hugo,
+# Pagefind and the lokf toolkit, and the repository's own site code, under a
+# read-only token. `deploy` runs harden-runner and GitHub's own deploy-pages
+# action and nothing else, holds the Pages scopes, and runs for the
+# default branch only, once the repository variable KNOWLEDGE_WEBSITE_ENABLED
+# is `true`. Until then this workflow builds but deploys nothing.
+#
+# Set the variable under Repository variables, not on an environment: a
+# job's `if:` sees only repository and organization variables. Before setting
+# it, tell Pages once to take its site from Actions, under
+# Settings > Pages > Source, or with:
+#   gh api -X POST repos/{owner}/{repo}/pages -f build_type=workflow
+# A repository that already publishes Pages another way (a gh-pages branch, a
+# docs tool's deploy) keeps the variable unset until that publisher is
+# retired: two publishers overwrite each other's site.
+on:
+  push:
+    paths:
+      - "website/**"
+      - "ktl-website/**"
+      - ".lokf/**"
+      - "knowledge_bundle/**"
+      - "README.md"
+      - "SPEC.md"
+      - "docs/**"
+      - ".assets/**"
+      - "CHANGELOG.md"
+      - ".linkml/**"
+      - "src/*/schema/**"
+      - ".github/workflows/knowledge-website.yaml"
+      - ".github/workflows/knowledge-federation.yaml"
+  pull_request:
+    paths:
+      - "website/**"
+      - "ktl-website/**"
+      - ".lokf/**"
+      - "knowledge_bundle/**"
+      - "README.md"
+      - "SPEC.md"
+      - "docs/**"
+      - ".assets/**"
+      - "CHANGELOG.md"
+      - ".linkml/**"
+      - "src/*/schema/**"
+      - ".github/workflows/knowledge-website.yaml"
+      - ".github/workflows/knowledge-federation.yaml"
+  schedule:
+    - cron: "23 5 * * 1" # Mondays at 05:23 UTC
+  workflow_dispatch:
+
+permissions: {} # deny by default; each job requests only the scopes it needs
+
+# A newer push supersedes a pull request's build, but a deployment from the
+# default branch always runs to the end.
+concurrency:
+  group: knowledge-website-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build the site (read-only)
+    # A push builds on the default branch only. A pull request or a dispatch always builds.
+    if: github.event_name != 'push' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ${{ vars.KNOWLEDGE_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      # The whole history, because the health page's "a source moved" lines
+      # come from git, as knowledge-report.sh computes them anywhere else.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # A runner that holds uv keeps its own; setup-uv fetches one from github.com.
+      - name: Find uv on the runner
+        id: uv
+        run: if command -v uv >/dev/null 2>&1; then echo "found=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Set up uv
+        if: steps.uv.outputs.found != 'true'
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            .lokf/uv.lock
+            website/uv.lock
+            ktl-website/uv.lock
+          prune-cache: true
+
+      # The site is in website/, or in ktl-website/ where website/ was
+      # another site's when the skill installed it.
+      - name: Find the site's folder
+        id: site
+        run: |
+          if [ -f ktl-website/site.toml ]; then echo "dir=ktl-website" >> "$GITHUB_OUTPUT"; else echo "dir=website" >> "$GITHUB_OUTPUT"; fi
+
+      # A data folder site.toml names is written by its own command, which
+      # prepare.sh runs when the folder holds no database, as it never does
+      # here. A LinkML project's commands are recipes for just, a command
+      # runner the runner image lacks. Where .lokf/uv.lock pins rust-just,
+      # the step links the copy uv checked by hash, alone, so the toolkit's
+      # other commands stay off PATH; else it installs the same version by
+      # name. uv-env.sh installs what that lock pins, as the build does. The
+      # step reads site.toml through site-values.py, as prepare.sh does, so
+      # a file that is not TOML stops the run here.
+      - name: Install just, when the site builds its data with it
+        env:
+          SITE_DIR: ${{ steps.site.outputs.dir }}
+        run: |
+          build="$(python3 -I "$SITE_DIR/scripts/site-values.py" "$SITE_DIR/site.toml" | sed -n 's/^browseBuild=//p')"
+          case "$build" in
+            "just "*)
+              mkdir -p "$HOME/.local/bin"
+              if grep -qx 'name = "rust-just"' .lokf/uv.lock; then
+                bash "$SITE_DIR/scripts/uv-env.sh" .lokf > /dev/null
+                ln -sf "$PWD/.lokf/.venv/bin/just" "$HOME/.local/bin/just"
+              else
+                uv tool install rust-just==1.47.0
+              fi
+              echo "$HOME/.local/bin" >> "$GITHUB_PATH" ;;
+          esac
+
+      # build.sh runs prepare.sh first, which runs `lokf export` and, for a
+      # LinkML schema, gen-doc, both from the toolkit .lokf/uv.lock pins. Then
+      # Hugo and Pagefind, from the site's own uv.lock, the cleaning of raw
+      # HTML, and the link check. Behind a package mirror, scripts/uv-env.sh
+      # installs what each lock pins from it, checked against the lock's
+      # hashes. The site's README.md says what a blocked CDN needs.
+      - name: Build the site and check its links
+        env:
+          SITE_DIR: ${{ steps.site.outputs.dir }}
+        run: bash "$SITE_DIR/scripts/build.sh"
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: ${{ steps.site.outputs.dir }}/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    # A scheduled run is always the default branch's, and its event carries
+    # no repository to compare the branch with, so it is let through by name.
+    if: vars.KNOWLEDGE_WEBSITE_ENABLED == 'true' && (github.event_name == 'schedule' || (github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)))
+    needs: build
+    runs-on: ${{ vars.KNOWLEDGE_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      # GitHub Pages can serve a private repository's site to anyone, and
+      # does on every plan but Enterprise Cloud, which can make it private.
+      - name: Say when a private repository's site is public
+        if: github.event.repository.private
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ "$(gh api "repos/$GH_REPO/pages" --jq .public 2>/dev/null)" != false ]; then
+            echo "::warning::This repository is private, and its Pages site is public or of unknown visibility, so anyone may read what the site shows. On GitHub Enterprise Cloud, set the site's visibility to private under Settings, Pages."
+          fi
+
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deployment

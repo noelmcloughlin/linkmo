@@ -1,0 +1,41 @@
+# Change Log
+
+## 2026-12-04
+
+* **Changed**: Releasing the template, now saying the release job waits for a maintainer's approval and dispatches the bundle zip, as `CONTRIBUTING.md` does.
+* **Changed**: Security policy, now recording the release reviewer, the rulesets and the security settings in force, as `SECURITY.md` does.
+* **Changed**: Browse database, its description now sets the recipes and the address as code, so Markdown lint reads no bare URL in the index.
+
+## 2026-12-03
+
+* **Changed**: Exposure file, reworded to name the command line and the API in place of "kernels".
+* **Changed**: Pets fixture no longer claims the README's worked example follows it, which no source says.
+* **Changed**: linkml-project-copier now cites SECURITY.md, which says where its vulnerabilities are reported.
+* **Added**: linkmo copier template, derived from `copier.yaml`.
+* **Added**: Generated command line, derived from `template/{{ linkmo_dir }}/src/{{ python_package }}/cli.py`.
+* **Added**: Generated HTTP API, derived from `template/{{ linkmo_dir }}/src/{{ python_package }}/api_kernel.py`.
+* **Added**: Browse database, derived from `template/{{ linkmo_dir }}/src/{{ python_package }}/browse.py`.
+* **Added**: Record forms and form page, derived from `template/{{ linkmo_dir }}/src/{{ python_package }}/forms.py`.
+* **Added**: Test template workflow, derived from `.github/workflows/test.yaml`.
+* **Added**: Semantic release workflow, derived from `.github/workflows/semantic-release.yml`.
+* **Added**: Check links workflow, derived from `.github/workflows/links.yaml`.
+* **Added**: CodeQL workflow, derived from `.github/workflows/codeql.yml`.
+* **Added**: Scorecard workflow, derived from `.github/workflows/scorecard.yml`.
+* **Added**: Pets fixture, derived from `tests/fixtures/pets`.
+* **Added**: The template's questions, derived from `README.md`.
+* **Added**: linkml-project-copier, derived from `https://github.com/linkml/linkml-project-copier`.
+* **Added**: Getting started with linkmo, derived from `README.md`.
+* **Added**: Storing new records, derived from `README.md`.
+* **Added**: Browsing and publishing, derived from `README.md`.
+* **Added**: Keeping a project current, derived from `README.md`.
+* **Added**: Contributing to the template, derived from `CONTRIBUTING.md`.
+* **Added**: Releasing the template, derived from `CONTRIBUTING.md`.
+* **Added**: Security policy, derived from `SECURITY.md`.
+* **Added**: Exposure file, derived from `template/{{ linkmo_dir }}/src/{{ python_package }}/exposure.py`.
+* **Added**: Hand-written operation, derived from `template/{{ linkmo_dir }}/src/{{ python_package }}/hand.py.jinja`.
+* **Added**: Count table, derived from `template/{{ linkmo_dir }}/tests/expected_counts.yaml.jinja`.
+* **Added**: Data source, derived from `template/{{ linkmo_dir }}/src/{{ python_package }}/sources.py`.
+* **Added**: Knowledge sources, derived from `.`.
+* **Removal**: Example Service A and Example Service B, the placeholders the sidecar installed, now that real concepts stand in their place.
+* **Initialization**: Scaffolded the LOKF bundle for linkmo with placeholder
+  services. Real concepts to follow.
