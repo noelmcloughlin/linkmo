@@ -1,5 +1,9 @@
 # Change Log
 
+## 2026-12-04
+
+* **Changed**: Browse database, its description now sets the recipes and the address as code, so Markdown lint reads no bare URL in the index.
+
 ## 2026-12-03
 
 * **Changed**: Exposure file, reworded to name the command line and the API in place of "kernels".

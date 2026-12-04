@@ -2,7 +2,7 @@
 type: Service
 id: https://noelmcloughlin.github.io/linkmo/knowledge/services/browse-database
 title: Browse database
-description: The SQLite database and Datasette metadata a linkmo project builds from the schema and its records with just build-browse, served by just browse on http://127.0.0.1:8001 with table pages, foreign-key links and full-text search.
+description: The SQLite database and Datasette metadata a linkmo project builds from the schema and its records with `just build-browse`, served by `just browse` on `http://127.0.0.1:8001` with table pages, foreign-key links and full-text search.
 genre: reference
 resource: template/{{ linkmo_dir }}/src/{{ python_package }}/browse.py
 sources:
@@ -14,8 +14,7 @@ dependsOn:
   - https://noelmcloughlin.github.io/linkmo/knowledge/glossary/data-source
 generated:
   by: process:ktl-librarian
-  at: "2026-12-03T23:44:49Z"
-  revision: "c7507afa656d33eae8d049c75610daa34045cc4f"
+  at: "2026-12-04T00:01:50Z"
 status: draft
 ---
 
