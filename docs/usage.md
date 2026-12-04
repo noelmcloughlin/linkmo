@@ -53,7 +53,11 @@ curl -X POST localhost:8000/animal -H "X-API-Key: $PETS_LINKMO_API_KEY" --json '
 
 ### A web form
 
-`/forms/<command>.json` is a JSON Schema form for each class that stores records, listed at `/forms/index.json`. Answer `form_page` with `true`, and `http://localhost:8000/forms` draws those forms, lists the records and stores what you enter. The page loads [json-editor](https://github.com/json-editor/json-editor) from the jsDelivr CDN. To serve it from the project instead, run `just fetch-json-editor`. It copies the pinned release from the registry npm is set up to use, or from a registry address or `.tgz` file you name, and keeps the copy only when its hash matches. The copy goes to `vendor/`, which git ignores, so run it wherever the project is installed.
+`/forms/<command>.json` is a JSON Schema form for each class that stores records, listed at `/forms/index.json`. Answer `form_page` with `true`, and `http://localhost:8000/forms` draws those forms, lists the records and stores what you enter. The page draws them with [json-editor](https://github.com/json-editor/json-editor), which it loads as [the other pages load their scripts](#the-pages-scripts).
+
+## The pages' scripts
+
+The pages at `/docs`, `/redoc`, `/scalar` and `/forms` load their scripts from the jsDelivr CDN. To serve them from the project instead, run `just fetch-assets`. It copies pinned releases of Swagger UI, ReDoc and Scalar, and json-editor when the project has the form page, from the registry npm is set up to use. Name a registry address, `.tgz` files or a folder of them to take the packages from there. A file is kept only when its hash matches the pin. The copies go to `vendor/`, which git ignores, so run it wherever the project is installed.
 
 ## Browse and publish
 

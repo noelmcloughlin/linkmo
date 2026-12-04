@@ -15,10 +15,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html, get_swagger_ui_oauth2_redirect_html
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from . import json_editor, settings
+from . import settings, web_assets
 from .api_kernel import (
     publish_overlay,
     register_class_endpoints,
@@ -86,6 +87,8 @@ app = FastAPI(
     ),
     version=str(_info.get("version", project_version())),
     lifespan=lifespan,
+    docs_url=None,
+    redoc_url=None,
 )
 app.add_middleware(
     CORSMiddleware,
@@ -130,8 +133,57 @@ def version():
     }
 
 
-# Scalar is a third reference to the contract beside Swagger UI at /docs and ReDoc at
-# /redoc. Its script comes from a CDN, so the page needs the network but adds no package.
+# The references to the contract: Swagger UI at /docs, ReDoc at /redoc and Scalar at
+# /scalar. Each page loads its library from the server once `just fetch-assets` has made a
+# copy, else from a CDN, and then also leaves out the favicon and fonts of other hosts.
+NO_FAVICON = "data:,"
+
+
+@app.get("/assets/{name}", include_in_schema=False)
+def asset(name: str):
+    copy = web_assets.local_copy(name)
+    if copy is None:
+        raise HTTPException(status_code=404, detail=f"No copy of {name}; run just fetch-assets")
+    return FileResponse(copy)
+
+
+def _openapi_url(request: Request) -> str:
+    return request.scope.get("root_path", "").rstrip("/") + app.openapi_url
+
+
+@app.get("/docs", include_in_schema=False)
+def swagger_ui(request: Request):
+    local = {} if not web_assets.local_copy("swagger-ui-bundle.js") else {"swagger_favicon_url": NO_FAVICON}
+    oauth2_redirect_url = app.swagger_ui_oauth2_redirect_url
+    return get_swagger_ui_html(
+        openapi_url=_openapi_url(request),
+        title=f"{app.title} - Swagger UI",
+        swagger_js_url=web_assets.url("swagger-ui-bundle.js"),
+        swagger_css_url=web_assets.url("swagger-ui.css"),
+        oauth2_redirect_url=request.scope.get("root_path", "").rstrip("/") + oauth2_redirect_url if oauth2_redirect_url else None,
+        init_oauth=app.swagger_ui_init_oauth,
+        swagger_ui_parameters=app.swagger_ui_parameters,
+        **local,
+    )
+
+
+@app.get(app.swagger_ui_oauth2_redirect_url or "/docs/oauth2-redirect", include_in_schema=False)
+def swagger_ui_redirect():
+    return get_swagger_ui_oauth2_redirect_html()
+
+
+# ReDoc's own script still asks cdn.redoc.ly for its footer logo, and leaves it out when that fails.
+@app.get("/redoc", include_in_schema=False)
+def redoc(request: Request):
+    local = {} if not web_assets.local_copy("redoc.standalone.js") else {"redoc_favicon_url": NO_FAVICON, "with_google_fonts": False}
+    return get_redoc_html(
+        openapi_url=_openapi_url(request),
+        title=f"{app.title} - ReDoc",
+        redoc_js_url=web_assets.url("redoc.standalone.js"),
+        **local,
+    )
+
+
 _SCALAR_PAGE = """<!doctype html>
 <html lang="en">
   <head>
@@ -141,7 +193,7 @@ _SCALAR_PAGE = """<!doctype html>
   </head>
   <body>
     <div id="app"></div>
-    <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
+    <script src="__SCALAR_URL__"></script>
     <script>Scalar.createApiReference("#app", { url: "/openapi.json" });</script>
   </body>
 </html>
@@ -150,13 +202,13 @@ _SCALAR_PAGE = """<!doctype html>
 
 @app.get("/scalar", include_in_schema=False)
 def scalar_reference():
-    return HTMLResponse(_SCALAR_PAGE)
+    return HTMLResponse(_SCALAR_PAGE.replace("__SCALAR_URL__", web_assets.url("scalar.js")))
 
 
 # A writable project serves a form schema for each class that stores records, which its
 # form page and any other web UI draw. The form page is one file with no build step. Its
-# form library, json-editor, comes from the project's own copy when `just fetch-json-editor`
-# has made one, else from a CDN, and the browser checks either against the pinned hash.
+# form library, json-editor, comes from the server or a CDN as the references' do, and the
+# browser checks either against the pinned hash.
 
 if settings.WRITABLE:
 
@@ -174,21 +226,15 @@ if settings.WRITABLE:
 
 if settings.WRITABLE and settings.FORM_PAGE:
 
-    @app.get("/forms/jsoneditor.js", include_in_schema=False)
-    def form_library():
-        if not json_editor.LOCAL_COPY.is_file():
-            raise HTTPException(status_code=404, detail="No copy of json-editor; run just fetch-json-editor")
-        return FileResponse(json_editor.LOCAL_COPY, media_type="text/javascript")
-
     @app.get("/forms", include_in_schema=False)
     def form_page():
         """The form page. Its policy lets it run its own script and json-editor's, and
         talk to this server, and nothing else."""
         nonce = secrets.token_urlsafe(16)
-        local = json_editor.LOCAL_COPY.is_file()
-        url, source = ("forms/jsoneditor.js", "'self'") if local else (json_editor.CDN_URL, json_editor.CDN_URL)
+        url = web_assets.url("jsoneditor.js")
+        source = "'self'" if web_assets.local_copy("jsoneditor.js") else url
         page = (settings.PACKAGE_DIR / "forms.html").read_text(encoding="utf-8")
-        for mark, value in (("URL", url), ("INTEGRITY", json_editor.INTEGRITY)):
+        for mark, value in (("URL", url), ("INTEGRITY", web_assets.ASSETS["jsoneditor.js"].integrity)):
             page = page.replace(f"__JSON_EDITOR_{mark}__", value)
         policy = (
             f"default-src 'none'; connect-src 'self'; script-src 'nonce-{nonce}' {source}; "

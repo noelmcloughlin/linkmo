@@ -599,30 +599,36 @@ def test_the_form_page_is_an_answer_of_its_own(writable_project, pets_project):
     assert forms_only.returncode == 0 and forms_only.stdout.split() == ["200", "404"], forms_only.stderr
 
 
-def test_fetch_json_editor_keeps_only_the_pinned_file_and_reads_the_registry_npm_uses(writable_project, tmp_path):
+def test_fetch_assets_keeps_only_pinned_files_and_reads_the_registry_npm_uses(writable_project, tmp_path):
     package = tmp_path / "json-editor.tgz"
-    content = b"// not json-editor"
     with tarfile.open(package, "w:gz") as archive:
-        member = tarfile.TarInfo("package/dist/jsoneditor.js")
-        member.size = len(content)
-        archive.addfile(member, io.BytesIO(content))
-    refused = h.run_just(writable_project, "fetch-json-editor", str(package))
-    assert refused.returncode != 0 and "is not json-editor 2.17.4 as pinned" in refused.stderr
-    assert not (writable_project / "vendor").exists()
+        for name, content in (
+            ("package/package.json", b'{"name": "@json-editor/json-editor", "version": "2.17.4"}'),
+            ("package/dist/jsoneditor.js", b"// not json-editor"),
+        ):
+            member = tarfile.TarInfo(name)
+            member.size = len(content)
+            archive.addfile(member, io.BytesIO(content))
+    # Every other package comes from a registry that answers nothing.
+    refused = h.run_just(writable_project, "fetch-assets", str(package), "http://127.0.0.1:9/")
+    assert refused.returncode != 0 and "@json-editor/json-editor 2.17.4: its dist/jsoneditor.js is not the pinned file" in refused.stderr
+    assert "redoc 2.5.4:" in refused.stderr and not (writable_project / "vendor").exists()
     # With no npm_config_registry, the registry line of ~/.npmrc names the registry.
     (tmp_path / ".npmrc").write_text("registry=https://npm.example/repository/npm/\n", encoding="utf-8")
     env = {k: v for k, v in h.project_env(writable_project).items() if k.lower() != "npm_config_registry"}
-    script = "from pets_linkmo.json_editor import package_url, registry\nprint(package_url(registry()))"
+    script = "from pets_linkmo.web_assets import package_url, registry\nprint(package_url(registry(), '@scalar/api-reference', '1.0.0'))"
     found = subprocess.run(
         [h.PROJECT_PYTHON, "-c", script], cwd=writable_project, env=env | {"HOME": str(tmp_path)}, capture_output=True, text=True
     )
-    assert found.stdout.strip() == "https://npm.example/repository/npm/@json-editor/json-editor/-/json-editor-2.17.4.tgz", found.stderr
+    assert found.stdout.strip() == "https://npm.example/repository/npm/@scalar/api-reference/-/api-reference-1.0.0.tgz", found.stderr
 
 
-def test_fetch_json_editor_copies_the_pinned_release_from_a_registry(writable_project):
+def test_fetch_assets_copies_the_pinned_releases_from_a_registry(writable_project):
     try:
-        result = h.run_just(writable_project, "fetch-json-editor", "https://registry.npmjs.org/")
+        result = h.run_just(writable_project, "fetch-assets", "https://registry.npmjs.org/", timeout=900)
         assert result.returncode == 0, result.stderr
-        assert (writable_project / "vendor" / "jsoneditor.js").stat().st_size > 100_000
+        assert sorted(p.name for p in (writable_project / "vendor").iterdir()) == [
+            "jsoneditor.js", "redoc.standalone.js", "scalar.js", "swagger-ui-bundle.js", "swagger-ui.css"
+        ]
     finally:
         shutil.rmtree(writable_project / "vendor", ignore_errors=True)

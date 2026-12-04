@@ -170,7 +170,7 @@ form_page:
   help: |
     Serve a web page with a form for each class that stores records? The page is one
     file with no build step. It loads json-editor, pinned to a version and a hash, from
-    the jsDelivr CDN, or from the server after `just fetch-json-editor`.
+    the jsDelivr CDN, or from the server after `just fetch-assets`.
   default: false
   when: "{{ writable }}"
 

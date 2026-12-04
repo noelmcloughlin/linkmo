@@ -36,10 +36,10 @@ default:
 install:
     uv sync --inexact --group dev
 
-# Copy the form page's json-editor from npm's registry, or from a registry or .tgz named, to serve it
+# Copy the pages' scripts from npm's registry, or from a registry, .tgz files or folder named, to serve them
 [group('project')]
-fetch-json-editor *source:
-    {{ python }} -m {{ package }}.json_editor {{ source }}
+fetch-assets *sources:
+    {{ python }} -m {{ package }}.web_assets {{ sources }}
 
 # Update this template on its own answers file, from the host root
 [group('project')]
