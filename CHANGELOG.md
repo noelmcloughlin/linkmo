@@ -6,6 +6,20 @@ A version is a git tag, which copier records in each host's `.copier-answers.lin
 
 ## [Unreleased]
 
+### Added
+
+- **A knowledge bundle in `.lokf/knowledge/` describes the template in 25 draft concepts, with the KTL workflows that check, refresh, release and sync it.**
+- **A website for the bundle, built with Hugo from `website/`, is published to GitHub Pages by `knowledge-website.yaml`.**
+- **`docs/install.md` and `docs/architecture.md` say how to install linkmo and how the template and the generated project fit together.**
+- **`lint-and-docs.yaml` runs ShellCheck, actionlint, markdownlint and codespell, and holds CONTRIBUTING.md to 1000 words and SECURITY.md to 900.**
+- **The release job dispatches `knowledge-release.yaml`, which attaches the bundle to each release as a zip.**
+- **AI_COVENANT.md, CODE_OF_CONDUCT.md, and templates for issues and pull requests set how people and agents contribute.**
+
+### Changed
+
+- **The README links to the install page for everything past the first copy, and its wording is plainer.**
+- **SECURITY.md lists every workflow, links the shared threat model, and states the repository settings now in force.**
+
 ## [0.4.0] - 2026-12-03
 
 ### Added
