@@ -8,7 +8,7 @@ A version is a git tag, which copier records in each host's `.copier-answers.lin
 
 ### Added
 
-- **A knowledge bundle in `.lokf/knowledge/` describes the template in 25 draft concepts, with the KTL workflows that check, refresh, release and sync it.**
+- **A knowledge bundle in `.lokf/knowledge/` describes the template in 25 draft concepts, with the [Knowledge Trust Ladder (KTL) v0.72.0](https://github.com/noelmcloughlin/knowledge-trust-ladder/releases/tag/v0.72.0) workflows that check, refresh, release and sync it.**
 - **A website for the bundle, built with Hugo from `website/`, is published to GitHub Pages by `knowledge-website.yaml`.**
 - **`docs/install.md` and `docs/architecture.md` say how to install linkmo and how the template and the generated project fit together.**
 - **`lint-and-docs.yaml` runs ShellCheck, actionlint, markdownlint and codespell, and holds CONTRIBUTING.md to 1000 words and SECURITY.md to 900.**

@@ -10,7 +10,8 @@ name: Knowledge Registrar
 # and runs no LLM or agent. An auditor can follow a run top to bottom:
 #
 #   validate      every run       `lokf validate --check-refs`, which checks
-#                                 the schema and every relation target; then
+#                                 the schema, every relation target and,
+#                                 with lokf's shacl extra, LOKF's shapes; then
 #                                 the conventions script, which checks dates,
 #                                 event shape and open questions.
 #
@@ -60,7 +61,7 @@ jobs:
       contents: read
     steps:
       - name: Harden the runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
@@ -82,7 +83,7 @@ jobs:
         run: if command -v uv >/dev/null 2>&1; then echo "found=true" >> "$GITHUB_OUTPUT"; fi
       - name: Set up uv
         if: steps.uv.outputs.found != 'true'
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: "3.12"
           enable-cache: false
@@ -99,7 +100,8 @@ jobs:
       # A typed relation whose target is no concept in the bundle is still a
       # well-formed IRI, so schema validation alone passes it. --check-refs
       # resolves every target in the bundle's own namespace, taking the
-      # relation slots from the schema. It is part of `lokf validate`, so it
+      # relation slots from the schema, and the recipe adds --shacl where
+      # uv.lock holds lokf's shacl extra. It is part of `lokf validate`, so it
       # rides on this step rather than validating the same bundle twice. A
       # host with a domain vocabulary names it as `schema :=` in the justfile, and
       # the recipe passes it; the workflow runs the recipe so no host edits this line.
@@ -135,6 +137,17 @@ jobs:
           since=""
           if [ -n "$BASE_SHA" ]; then since="$(git merge-base "$BASE_SHA" "$HEAD_SHA")"; fi
           bash scripts/knowledge-conventions.sh knowledge --strict ${since:+--since "$since" --head "$HEAD_SHA"}
+        working-directory: .lokf
+
+      # The librarian's `record` job checked each run record against
+      # .lokf/schema/run-record.yaml before `keep` wrote it. This checks the
+      # records on the branch again, so one edited by hand is refused. A host
+      # with no records, or a sidecar from before the record, has none to check.
+      - name: Check the run records
+        run: |
+          if [ -f scripts/knowledge-runs.py ] && compgen -G 'runs/*.yaml' >/dev/null; then
+            uv run --locked python scripts/knowledge-runs.py check
+          else echo "no run records to check"; fi
         working-directory: .lokf
 
   provenance:
@@ -193,7 +206,7 @@ jobs:
       actors: ${{ steps.check.outputs.actors }}
     steps:
       - name: Harden the runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
@@ -665,7 +678,7 @@ jobs:
     environment: ${{ vars.KNOWLEDGE_CURATION_ENVIRONMENT }}
     steps:
       - name: Harden the runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
