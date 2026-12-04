@@ -10,12 +10,15 @@ sources:
     id: test.yaml
     excerpt: "sidecar-ref: [v0.5.0, main]"
   - resource: CONTRIBUTING.md
-  - resource: README.md
+  - resource: docs/install.md
   - resource: SECURITY.md
 generated:
   by: process:ktl-librarian
-  at: "2026-12-03T23:45:15Z"
+  at: "2026-12-04T00:45:24Z"
 status: draft
+verified:
+  - by: process:ktl-librarian
+    at: "2026-12-04T00:51:08Z"
 ---
 
 # Overview

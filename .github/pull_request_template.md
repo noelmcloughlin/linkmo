@@ -10,7 +10,7 @@
 ## Checklist
 
 - [ ] `LINKMO_TEST_PYTHON="$PWD/.venv/bin/python" uv run pytest` passes, so the generated project runs as well as renders
-- [ ] A generated file that a project owns is listed in `_skip_if_exists` and in the README's list of files an update keeps
+- [ ] A generated file that a project owns is listed in `_skip_if_exists` and in the "Files you own" list in `docs/architecture.md`
 - [ ] If `.lokf/` changed, `cd .lokf && just lokf-check-refs` passes
 - [ ] `CHANGELOG.md` has an entry under `## [Unreleased]`
 - [ ] The title starts with `feat:`, `fix:` or `security:` when this change should release

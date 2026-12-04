@@ -2,6 +2,12 @@
 
 ## 2026-12-04
 
+* **Added**: Lint and docs workflow, derived from `.github/workflows/lint-and-docs.yaml`.
+* **Added**: AI covenant, derived from `AI_COVENANT.md`.
+* **Changed**: Security policy and Contributing to the template are joined to the workflows and the covenant that `SECURITY.md` and `CONTRIBUTING.md` name.
+* **Changed**: Knowledge sources maps the AI covenant, the templates and the lint workflow, and leaves out the code of conduct, `.editorconfig` and the website's code.
+* **Changed**: Concepts derived from the README's walk-through and questions now cite `docs/usage.md`, `docs/questions.md`, `docs/install.md` and `docs/architecture.md`, which hold that text. No claim changed.
+* **Changed**: Contributing to the template names the architecture page's list of owned files, which `CONTRIBUTING.md` now names in place of the README's.
 * **Changed**: Releasing the template, now saying the release job waits for a maintainer's approval and dispatches the bundle zip, as `CONTRIBUTING.md` does.
 * **Changed**: Security policy, now recording the release reviewer, the rulesets and the security settings in force, as `SECURITY.md` does.
 * **Changed**: Browse database, its description now sets the recipes and the address as code, so Markdown lint reads no bare URL in the index.

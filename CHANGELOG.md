@@ -8,8 +8,9 @@ A version is a git tag, which copier records in each host's `.copier-answers.lin
 
 ### Added
 
-- **A knowledge bundle in `.lokf/knowledge/` describes the template in 25 draft concepts, with the [Knowledge Trust Ladder (KTL) v0.72.0](https://github.com/noelmcloughlin/knowledge-trust-ladder/releases/tag/v0.72.0) workflows that check, refresh, release and sync it.**
+- **A knowledge bundle in `.lokf/knowledge/` describes the template in 27 draft concepts, with the [Knowledge Trust Ladder (KTL) v0.72.0](https://github.com/noelmcloughlin/knowledge-trust-ladder/releases/tag/v0.72.0) workflows that check, refresh, release and sync it.**
 - **A website for the bundle, built with Hugo from `website/`, is published to GitHub Pages by `knowledge-website.yaml`.**
+- **The README shows the KTL scorecard badge.**
 - **`docs/install.md` and `docs/architecture.md` say how to install linkmo and how the template and the generated project fit together.**
 - **`lint-and-docs.yaml` runs ShellCheck, actionlint, markdownlint and codespell, and holds CONTRIBUTING.md to 1000 words and SECURITY.md to 900.**
 - **The release job dispatches `knowledge-release.yaml`, which attaches the bundle to each release as a zip.**
@@ -17,7 +18,7 @@ A version is a git tag, which copier records in each host's `.copier-answers.lin
 
 ### Changed
 
-- **The README links to the install page for everything past the first copy, and its wording is plainer.**
+- **The README is a quick start and a table of what the project does, and `docs/usage.md` and `docs/questions.md` hold the walk-through and the questions.**
 - **SECURITY.md lists every workflow, links the shared threat model, and states the repository settings now in force.**
 
 ## [0.4.0] - 2026-12-03

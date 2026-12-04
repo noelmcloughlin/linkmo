@@ -7,15 +7,19 @@ genre: reference
 resource: template/{{ linkmo_dir }}/src/{{ python_package }}/browse.py
 sources:
   - resource: template/{{ linkmo_dir }}/src/{{ python_package }}/browse.py
-  - resource: README.md
+  - resource: docs/usage.md
 isPartOf:
   - https://noelmcloughlin.github.io/linkmo/knowledge/services/copier-template
 dependsOn:
   - https://noelmcloughlin.github.io/linkmo/knowledge/glossary/data-source
 generated:
   by: process:ktl-librarian
-  at: "2026-12-04T00:01:50Z"
+  at: "2026-12-04T00:45:24Z"
+  revision: "c7507afa656d33eae8d049c75610daa34045cc4f"
 status: draft
+verified:
+  - by: process:ktl-librarian
+    at: "2026-12-04T00:51:08Z"
 ---
 
 # Overview

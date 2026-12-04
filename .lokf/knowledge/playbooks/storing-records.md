@@ -4,18 +4,21 @@ id: https://noelmcloughlin.github.io/linkmo/knowledge/playbooks/storing-records
 title: Storing new records
 description: How to make a linkmo project writable with the writable answer, add a record with just cli add or a POST that carries the X-API-Key header, where the record is stored, and what is refused.
 genre: how-to
-resource: README.md
+resource: docs/usage.md
 sources:
-  - resource: README.md
+  - resource: docs/usage.md
 references:
   - https://noelmcloughlin.github.io/linkmo/knowledge/services/command-line
   - https://noelmcloughlin.github.io/linkmo/knowledge/services/http-api
   - https://noelmcloughlin.github.io/linkmo/knowledge/services/record-forms
 generated:
   by: process:ktl-librarian
-  at: "2026-12-03T23:44:49Z"
-  revision: "sha256:ab633579249d2c327cae10e959a2fd644be7352b211ca8581defe5a181d161d7"
+  at: "2026-12-04T00:45:24Z"
+  revision: "sha256:366f6fbc131a2a0fdc6d77b224fd656a74812fa86607a3bae9ecc56854d3b419"
 status: draft
+verified:
+  - by: process:ktl-librarian
+    at: "2026-12-04T00:51:08Z"
 ---
 
 # Overview

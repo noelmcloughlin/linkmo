@@ -28,6 +28,7 @@ A [LOKF](https://lokf.nolan-nichols.com) knowledge base for linkmo. Every Markdo
 * [Check links workflow](services/link-check-workflow.md) - The links.yaml GitHub workflow: lychee checks every link in the repository's Markdown on each pull request, each push to main and weekly, as lychee.toml configures, and GitHub issue and pull request links are checked through GitHub's API.
 * [CodeQL workflow](services/codeql-workflow.md) - The codeql.yml GitHub workflow: it scans the repository's Python, JavaScript and workflows with GitHub's CodeQL on each pull request, each push to main and weekly, and adds each finding to the code scanning alerts.
 * [Scorecard workflow](services/scorecard-workflow.md) - The scorecard.yml GitHub workflow: it runs the OpenSSF Scorecard on the default branch on each push to main and weekly, publishes the result that the README's badge shows, and turns each finding into a code scanning alert.
+* [Lint and docs workflow](services/lint-and-docs-workflow.md) - The lint-and-docs.yaml GitHub workflow: ShellCheck, actionlint, markdownlint and codespell run on each pull request and each push to main, and a word count holds CONTRIBUTING.md to 1000 words and SECURITY.md to 900.
 
 # Datasets
 
@@ -40,17 +41,18 @@ A [LOKF](https://lokf.nolan-nichols.com) knowledge base for linkmo. Every Markdo
 
 # Playbooks
 
-* [Getting started with linkmo](playbooks/getting-started.md) - The README's walk-through from start to a first answer: what you need (copier 9.4 or later, uv, just), applying the template with copier copy, installing and running the project, adding YAML records under data/, asking questions through the command line and the API, and choosing the exposed classes.
+* [Getting started with linkmo](playbooks/getting-started.md) - The walk-through from start to a first answer: what you need (copier 9.4 or later, uv, just), applying the template with copier copy, installing and running the project, adding YAML records under data/, asking questions through the command line and the API, and choosing the exposed classes.
 * [Storing new records](playbooks/storing-records.md) - How to make a linkmo project writable with the writable answer, add a record with just cli add or a POST that carries the X-API-Key header, where the record is stored, and what is refused.
 * [Browsing and publishing](playbooks/browsing-and-publishing.md) - The recipes that publish what a linkmo project knows: just browse and build-browse for Datasette, just gen-doc for the schema's pages with example records, gen-openapi for the API's contract, gen-ui-config for a web UI's entity list, and validate-sssom for mapping files.
 * [Keeping a project current](playbooks/keeping-a-project-current.md) - How to keep a linkmo project in step: regenerate the datamodel when the schema changes, update to a new linkmo release with copier update -a .copier-answers.linkmo.yml, and which files the update leaves alone.
-* [Contributing to the template](playbooks/contributing.md) - The checklist for work on the linkmo template: run the tests with LINKMO_TEST_PYTHON, keep _skip_if_exists and the README in agreement, read the schema through exposure.py and schema.py, commit uv.lock with pyproject.toml, pin actions and json-editor, and write one signed-off conventional commit per change.
+* [Contributing to the template](playbooks/contributing.md) - The checklist for work on the linkmo template: run the tests with LINKMO_TEST_PYTHON, keep _skip_if_exists and the architecture page's list of owned files in agreement, read the schema through exposure.py and schema.py, commit uv.lock with pyproject.toml, pin actions and json-editor, and write one signed-off conventional commit per change.
 * [Releasing the template](playbooks/releasing.md) - How a linkmo release is cut: which commit types release, why a pull request title needs its type, what the release workflow does on a merge to main, the release Environment's reviewers, and the rule that keeps the template below 1.0.0.
 * [Knowledge sources](playbooks/knowledge-sources.md) - Map of the repository locations this bundle was derived from, the classes each yields, the files left out on purpose, and how to re-check each on a future refresh.
 
 # Policies
 
 * [Security policy](policies/security-policy.md) - linkmo's security policy: report a vulnerability through GitHub's private vulnerability reporting, only the latest release receives fixes, what runs when the template is applied, what a generated project exposes, what holds each workflow, and the repository settings that guard `main`, the release tags and the release.
+* [AI covenant](policies/ai-covenant.md) - linkmo's rules for AI use: you are the author of what you submit, a template change is run as well as rendered, an AI tool never posts in issues or discussions, the scheduled librarian's changes arrive as pull requests a maintainer approves, and when to disclose AI assistance.
 
 # Glossary
 

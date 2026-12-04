@@ -16,10 +16,13 @@ references:
   - https://noelmcloughlin.github.io/linkmo/knowledge/services/test-workflow
   - https://noelmcloughlin.github.io/linkmo/knowledge/services/link-check-workflow
   - https://noelmcloughlin.github.io/linkmo/knowledge/services/release-workflow
+  - https://noelmcloughlin.github.io/linkmo/knowledge/services/lint-and-docs-workflow
+  - https://noelmcloughlin.github.io/linkmo/knowledge/services/scorecard-workflow
+  - https://noelmcloughlin.github.io/linkmo/knowledge/services/codeql-workflow
 generated:
   by: process:ktl-librarian
-  at: "2026-12-04T00:29:38Z"
-  revision: "sha256:70b394822e1460fdba006257ee078fc77ffabf4eeb7c589ba32b9c99a62d0f08"
+  at: "2026-12-04T00:49:17Z"
+  revision: "064ec9eee75628d92da4084342ce91050492ef40"
 status: draft
 ---
 

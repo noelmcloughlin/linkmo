@@ -1,6 +1,6 @@
 # Architecture
 
-linkmo has two layers: the copier template in this repository, and the project it writes into yours. The project builds its command line and its HTTP API from the LinkML schema each time it starts, so no code names a class or a slot of your schema.
+linkmo has two layers: the copier template in this repository, and the project that it writes into yours. The project builds its command line and its HTTP API from the LinkML schema each time it starts, so no code names a class or a slot of your schema.
 
 ## The template
 
@@ -32,7 +32,7 @@ flowchart LR
 ### The schema and the exposure file
 
 - **`schema.py`** opens one `SchemaView` over the schema. Everything the project knows about a class comes from it: its slots, its identifier, its subclasses and the root class.
-- **`exposure.py`** joins the exposure file to the schema. The file names the exposed classes, their paths and labels, and the operations written by hand. The schema gives each class its slots, and each slot becomes one parameter. With no classes named, the exposed classes are those a collection slot of the root class holds, or every concrete class when there is no root. So the command line and the API never read YAML or open `SchemaView` themselves.
+- **`exposure.py`** joins the exposure file to the schema. The file names the exposed classes, their paths and labels, and the operations written by hand. The schema gives each class its slots, and each slot becomes one parameter. With no classes named, the exposed classes are those that a collection slot of the root class holds, or every concrete class when there is no root. So the command line and the API never read YAML or open `SchemaView` themselves.
 
 The exposure file follows the configuration proposed for LinkML's gen-openapi in [linkml/linkml#3871](https://github.com/linkml/linkml/issues/3871): `expose.classes`, `exclude.classes`, and an `overlay` merged into the OpenAPI document.
 
@@ -48,7 +48,7 @@ FastAPI's `/openapi.json` is the API's contract, with one `Envelope_<Class>` com
 
 ### Records
 
-- **`sources.py`** answers `query(class_name, **filters)`. `YamlDirectory` reads every `.yaml`, `.yml` and `.json` file under the data folder once, merges records that share an identifier, and builds each with the model of its own class. A record no model accepts is left out, and its error goes to `validation_errors`. `ObjectSource` passes the question to your own object unchanged.
+- **`sources.py`** answers `query(class_name, **filters)`. `YamlDirectory` reads every `.yaml`, `.yml` and `.json` file under the data folder once, merges records that share an identifier, and builds each with the model of its own class. A record that no model accepts is left out, and its error is reported under `validation_errors`. `ObjectSource` passes the question to your own object unchanged.
 - **`datamodel.py`** imports the module gen-pydantic made from the schema and finds its models by class name.
 - **Storing.** A source may store a record through `create(class_name, record)`. `YamlDirectory` writes `<Class>-<identifier>.yaml`, the name it reads back as a record of that class, and refuses an identifier that is taken.
 

@@ -9,11 +9,15 @@ resource: template/{{ linkmo_dir }}/src/{{ python_package }}/exposure.py
 sources:
   - resource: template/{{ linkmo_dir }}/src/{{ python_package }}/exposure.py
   - resource: template/{{ linkmo_dir }}/{{ exposure_file }}.jinja
-  - resource: README.md
+  - resource: docs/usage.md
 generated:
   by: process:ktl-librarian
-  at: "2026-12-03T23:54:11Z"
+  at: "2026-12-04T00:45:24Z"
+  revision: "c7507afa656d33eae8d049c75610daa34045cc4f"
 status: draft
+verified:
+  - by: process:ktl-librarian
+    at: "2026-12-04T00:51:08Z"
 ---
 
 # Overview

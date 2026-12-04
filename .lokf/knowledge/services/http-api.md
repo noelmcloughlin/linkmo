@@ -8,8 +8,8 @@ resource: template/{{ linkmo_dir }}/src/{{ python_package }}/api_kernel.py
 sources:
   - resource: template/{{ linkmo_dir }}/src/{{ python_package }}/api_kernel.py
   - resource: template/{{ linkmo_dir }}/src/{{ python_package }}/server.py
-  - resource: README.md
-    id: readme.md
+  - resource: docs/usage.md
+    id: usage.md
     excerpt: The API publishes its OpenAPI 3.1 contract at `/openapi.json`, with pages at `/docs`, `/redoc` and `/scalar`.
 isPartOf:
   - https://noelmcloughlin.github.io/linkmo/knowledge/services/copier-template
@@ -20,9 +20,12 @@ references:
   - https://noelmcloughlin.github.io/linkmo/knowledge/glossary/hand-written-operation
 generated:
   by: process:ktl-librarian
-  at: "2026-12-03T23:44:49Z"
+  at: "2026-12-04T00:45:24Z"
   revision: "c7507afa656d33eae8d049c75610daa34045cc4f"
 status: draft
+verified:
+  - by: process:ktl-librarian
+    at: "2026-12-04T00:51:08Z"
 ---
 
 # Overview
@@ -37,8 +40,8 @@ The API has three kinds of endpoint.
 
 A POST needs a key. When `<PREFIX>_API_KEY` is set, the caller sends it in the `X-API-Key` header. When it is not set, every POST is refused with a 503, unless `<PREFIX>_ALLOW_UNAUTHENTICATED_WRITES` is `1`, which is for a trusted network only.
 
-The records are read once at startup, so `/ready` answers 200 only when the data source has loaded. The API publishes its OpenAPI 3.1 contract at `/openapi.json`, with pages at `/docs`, `/redoc` and `/scalar`.[^readme.md] A listing answers with `{"items", "count", "validation_errors"}`, and one record with `{"item"}`, the same JSON the command line prints.
+The records are read once at startup, so `/ready` answers 200 only when the data source has loaded. The API publishes its OpenAPI 3.1 contract at `/openapi.json`, with pages at `/docs`, `/redoc` and `/scalar`.[^usage.md] A listing answers with `{"items", "count", "validation_errors"}`, and one record with `{"item"}`, the same JSON the command line prints.
 
 `just serve` runs the API on port 8000 by default, and `just gen-openapi` writes its contract to a file without starting a server.
 
-[^readme.md]: README.md, section 4, "Ask questions"; section 2 gives the port
+[^usage.md]: docs/usage.md, "Ask questions", which also gives the port
