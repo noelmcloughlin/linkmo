@@ -39,6 +39,6 @@ This page is a checklist for work on the template. The code's comments and docst
 
 - On a merge to `main`, [semantic-release.yml](.github/workflows/semantic-release.yml) dates the Unreleased section, commits `CHANGELOG.md`, tags `vX.Y.Z` and publishes the GitHub Release with the same text. It refuses an empty section. No file carries the version: copier reads the tag. While `KNOWLEDGE_RELEASE_ENABLED` is `true`, it then dispatches [knowledge-release.yaml](.github/workflows/knowledge-release.yaml), which attaches the knowledge bundle to the release as a zip.
 
-- The release job runs in the `release` Environment. Give it required reviewers in Settings, Environments, or every qualifying merge releases unattended.
+- The release job runs in the `release` Environment, which waits for a maintainer's approval. Keep a required reviewer there, or every qualifying merge releases unattended.
 
 - Below 1.0.0 a breaking change bumps the minor version, by a rule in `.releaserc.json`. Reaching 1.0.0 means removing that rule in a pull request of its own.
