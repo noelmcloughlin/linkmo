@@ -28,6 +28,7 @@ A [LOKF](https://lokf.nolan-nichols.com) knowledge base for linkmo. Every Markdo
 * [Check links workflow](services/link-check-workflow.md) - The links.yaml GitHub workflow: lychee checks every link in the repository's Markdown on each pull request, each push to main and weekly, as lychee.toml configures, and GitHub issue and pull request links are checked through GitHub's API.
 * [CodeQL workflow](services/codeql-workflow.md) - The codeql.yml GitHub workflow: it scans the repository's Python, JavaScript and workflows with GitHub's CodeQL on each pull request, each push to main and weekly, and adds each finding to the code scanning alerts.
 * [Scorecard workflow](services/scorecard-workflow.md) - The scorecard.yml GitHub workflow: it runs the OpenSSF Scorecard on the default branch on each push to main and weekly, publishes the result that the README's badge shows, and turns each finding into a code scanning alert.
+* [Lint and docs workflow](services/lint-and-docs-workflow.md) - The lint-and-docs.yaml GitHub workflow: ShellCheck, actionlint, markdownlint and codespell run on each pull request and each push to main, and a word count holds CONTRIBUTING.md to 1000 words and SECURITY.md to 900.
 
 # Datasets
 
@@ -51,6 +52,7 @@ A [LOKF](https://lokf.nolan-nichols.com) knowledge base for linkmo. Every Markdo
 # Policies
 
 * [Security policy](policies/security-policy.md) - linkmo's security policy: report a vulnerability through GitHub's private vulnerability reporting, only the latest release receives fixes, what runs when the template is applied, what a generated project exposes, what holds each workflow, and the repository settings that guard `main`, the release tags and the release.
+* [AI covenant](policies/ai-covenant.md) - linkmo's rules for AI use: you are the author of what you submit, a template change is run as well as rendered, an AI tool never posts in issues or discussions, the scheduled librarian's changes arrive as pull requests a maintainer approves, and when to disclose AI assistance.
 
 # Glossary
 

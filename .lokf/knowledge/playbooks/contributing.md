@@ -10,12 +10,15 @@ sources:
   - resource: pyproject.toml
   - resource: uv.lock
   - resource: .github/dependabot.yml
+  - resource: .github/pull_request_template.md
 references:
   - https://noelmcloughlin.github.io/linkmo/knowledge/services/test-workflow
   - https://noelmcloughlin.github.io/linkmo/knowledge/playbooks/releasing
+  - https://noelmcloughlin.github.io/linkmo/knowledge/services/lint-and-docs-workflow
+  - https://noelmcloughlin.github.io/linkmo/knowledge/policies/ai-covenant
 generated:
   by: process:ktl-librarian
-  at: "2026-12-04T00:45:24Z"
+  at: "2026-12-04T00:49:17Z"
   revision: "sha256:31ba7210ab39bc234120538a1ac1f6215ec308963546e48911c5c27b5eafc1d4"
 status: draft
 ---
