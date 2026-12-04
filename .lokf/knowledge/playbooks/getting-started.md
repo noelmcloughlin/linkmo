@@ -2,11 +2,13 @@
 type: Tutorial
 id: https://noelmcloughlin.github.io/linkmo/knowledge/playbooks/getting-started
 title: Getting started with linkmo
-description: "The README's walk-through from start to a first answer: what you need (copier 9.4 or later, uv, just), applying the template with copier copy, installing and running the project, adding YAML records under data/, asking questions through the command line and the API, and choosing the exposed classes."
+description: "The walk-through from start to a first answer: what you need (copier 9.4 or later, uv, just), applying the template with copier copy, installing and running the project, adding YAML records under data/, asking questions through the command line and the API, and choosing the exposed classes."
 genre: tutorial
 resource: README.md
 sources:
   - resource: README.md
+  - resource: docs/install.md
+  - resource: docs/usage.md
 references:
   - https://noelmcloughlin.github.io/linkmo/knowledge/services/copier-template
   - https://noelmcloughlin.github.io/linkmo/knowledge/services/command-line
@@ -15,8 +17,8 @@ references:
   - https://noelmcloughlin.github.io/linkmo/knowledge/glossary/count-table
 generated:
   by: process:ktl-librarian
-  at: "2026-12-03T23:44:49Z"
-  revision: "sha256:ab633579249d2c327cae10e959a2fd644be7352b211ca8581defe5a181d161d7"
+  at: "2026-12-04T00:45:24Z"
+  revision: "sha256:0e77c5a2809b899ea7773cbba428e698633a8d21cf5535ca4fd0f09255351fe6"
 status: draft
 ---
 

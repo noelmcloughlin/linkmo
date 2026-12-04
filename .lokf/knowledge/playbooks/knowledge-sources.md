@@ -7,6 +7,7 @@ genre: how-to
 resource: .
 sources:
   - resource: README.md
+  - resource: docs
   - resource: copier.yaml
   - resource: template
   - resource: tests
@@ -47,7 +48,7 @@ exclusions:
     reason: A ktl-sidecar copy that keeps this bundle, not the template.
 generated:
   by: process:ktl-librarian
-  at: "2026-12-03T23:44:49Z"
+  at: "2026-12-04T00:45:24Z"
 status: draft
 ---
 
@@ -58,7 +59,7 @@ This bundle is derived from the repository's own files. Each row names a source,
 | Source | Yields | Re-check |
 | --- | --- | --- |
 | `copier.yaml`, `template/` | the template `Service`, the command line, API, browse database and forms `Service` concepts, and the `GlossaryTerm` concepts | the module docstrings under `template/{{ linkmo_dir }}/src/`, the header comments of the exposure file and count table templates, and the questions and `_skip_if_exists` in `copier.yaml` |
-| `README.md` | the getting-started `Tutorial`, the storing, browsing and keeping-current `Playbook` concepts, and the questions `Reference` | the numbered section headings and "The questions" |
+| `README.md`, `docs/` | the getting-started `Tutorial`, the storing, browsing and keeping-current `Playbook` concepts, and the questions `Reference` | the README's quick start, and the section headings of the install, usage, questions and architecture pages |
 | `CONTRIBUTING.md`, `pyproject.toml`, `uv.lock`, `.github/dependabot.yml` | the contributing and releasing `Playbook` concepts | the checklist and the "Releasing" section |
 | `SECURITY.md` | the security `Policy` | the section headings and the "What executes here" table |
 | `.github/workflows/`, `.github/scripts/`, `.release/`, `.releaserc.json`, `lychee.toml` | one `Service` per workflow | each workflow's header comment, its triggers and its job names |

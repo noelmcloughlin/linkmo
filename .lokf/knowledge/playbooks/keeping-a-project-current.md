@@ -4,9 +4,10 @@ id: https://noelmcloughlin.github.io/linkmo/knowledge/playbooks/keeping-a-projec
 title: Keeping a project current
 description: "How to keep a linkmo project in step: regenerate the datamodel when the schema changes, update to a new linkmo release with copier update -a .copier-answers.linkmo.yml, and which files the update leaves alone."
 genre: how-to
-resource: README.md
+resource: docs/install.md
 sources:
-  - resource: README.md
+  - resource: docs/install.md
+  - resource: docs/architecture.md
   - resource: copier.yaml
 references:
   - https://noelmcloughlin.github.io/linkmo/knowledge/services/copier-template
@@ -15,8 +16,8 @@ references:
   - https://noelmcloughlin.github.io/linkmo/knowledge/glossary/count-table
 generated:
   by: process:ktl-librarian
-  at: "2026-12-03T23:44:49Z"
-  revision: "sha256:ab633579249d2c327cae10e959a2fd644be7352b211ca8581defe5a181d161d7"
+  at: "2026-12-04T00:45:24Z"
+  revision: "sha256:4fb289011929d7e71eb8914e83a4da29d92c8912a6033ad468d6e16ca76fd608"
 status: draft
 ---
 

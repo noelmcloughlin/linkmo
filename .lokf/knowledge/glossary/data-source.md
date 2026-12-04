@@ -8,10 +8,10 @@ genre: reference
 resource: template/{{ linkmo_dir }}/src/{{ python_package }}/sources.py
 sources:
   - resource: template/{{ linkmo_dir }}/src/{{ python_package }}/sources.py
-  - resource: README.md
+  - resource: docs/usage.md
 generated:
   by: process:ktl-librarian
-  at: "2026-12-03T23:44:49Z"
+  at: "2026-12-04T00:45:24Z"
   revision: "c7507afa656d33eae8d049c75610daa34045cc4f"
 status: draft
 ---

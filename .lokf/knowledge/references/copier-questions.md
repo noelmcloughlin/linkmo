@@ -4,16 +4,16 @@ id: https://noelmcloughlin.github.io/linkmo/knowledge/references/copier-question
 title: The template's questions
 description: "Each question the linkmo template asks and its default: the schema path, the project slug and folder, the datamodel module, the root class, the exposure file, the data source, writable and form_page, requirements for pkg: paths, the framework choices, the command name, the environment prefix and the published files."
 genre: reference
-resource: README.md
+resource: docs/questions.md
 sources:
-  - resource: README.md
+  - resource: docs/questions.md
   - resource: copier.yaml
 about:
   - https://noelmcloughlin.github.io/linkmo/knowledge/services/copier-template
 generated:
   by: process:ktl-librarian
-  at: "2026-12-03T23:44:49Z"
-  revision: "sha256:ab633579249d2c327cae10e959a2fd644be7352b211ca8581defe5a181d161d7"
+  at: "2026-12-04T00:45:24Z"
+  revision: "sha256:f5a11d38e64ea40d0b0d694e0020d0af15f636a4254463ceda67a527ad03b990"
 status: draft
 ---
 

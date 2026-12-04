@@ -2,6 +2,8 @@
 
 ## 2026-12-04
 
+* **Changed**: Concepts derived from the README's walk-through and questions now cite `docs/usage.md`, `docs/questions.md`, `docs/install.md` and `docs/architecture.md`, which hold that text. No claim changed.
+* **Changed**: Contributing to the template names the architecture page's list of owned files, which `CONTRIBUTING.md` now names in place of the README's.
 * **Changed**: Releasing the template, now saying the release job waits for a maintainer's approval and dispatches the bundle zip, as `CONTRIBUTING.md` does.
 * **Changed**: Security policy, now recording the release reviewer, the rulesets and the security settings in force, as `SECURITY.md` does.
 * **Changed**: Browse database, its description now sets the recipes and the address as code, so Markdown lint reads no bare URL in the index.

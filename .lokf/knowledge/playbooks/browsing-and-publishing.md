@@ -4,16 +4,18 @@ id: https://noelmcloughlin.github.io/linkmo/knowledge/playbooks/browsing-and-pub
 title: Browsing and publishing
 description: "The recipes that publish what a linkmo project knows: just browse and build-browse for Datasette, just gen-doc for the schema's pages with example records, gen-openapi for the API's contract, gen-ui-config for a web UI's entity list, and validate-sssom for mapping files."
 genre: how-to
-resource: README.md
+resource: docs/usage.md
 sources:
-  - resource: README.md
+  - resource: docs/usage.md
+  - resource: docs/install.md
+  - resource: docs/architecture.md
 references:
   - https://noelmcloughlin.github.io/linkmo/knowledge/services/browse-database
   - https://noelmcloughlin.github.io/linkmo/knowledge/services/http-api
 generated:
   by: process:ktl-librarian
-  at: "2026-12-03T23:44:49Z"
-  revision: "sha256:ab633579249d2c327cae10e959a2fd644be7352b211ca8581defe5a181d161d7"
+  at: "2026-12-04T00:45:24Z"
+  revision: "sha256:366f6fbc131a2a0fdc6d77b224fd656a74812fa86607a3bae9ecc56854d3b419"
 status: draft
 ---
 
