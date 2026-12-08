@@ -992,7 +992,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "ktl", specifier = "==0.73.0" },
-    { name = "lokf", extras = ["build", "shacl"], specifier = ">=0.10.0" },
+    { name = "lokf", extras = ["build", "shacl"], specifier = ">=0.11.0" },
     { name = "rust-just", specifier = "==1.59.0" },
 ]
 
