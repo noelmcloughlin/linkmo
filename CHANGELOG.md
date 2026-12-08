@@ -6,6 +6,10 @@ A version is a git tag, which copier records in each host's `.copier-answers.lin
 
 ## [Unreleased]
 
+### Changed
+
+- **The sidecar copies and the skills pin are at Knowledge Trust Ladder [v0.73.0](https://github.com/noelmcloughlin/knowledge-trust-ladder/compare/v0.72.0...v0.73.0), which brings the new website style.**
+
 ## [0.5.0] - 2026-12-04
 
 ### Added
