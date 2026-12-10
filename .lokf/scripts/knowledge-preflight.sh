@@ -297,7 +297,7 @@ if have uv; then
   for core in .lokf/schema/lokf.yaml .lokf/lokf.yaml; do
     copy="$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' "$root/$core" 2>/dev/null | head -n 1)"
     if [ -n "$copy" ] && [ -n "$pinned" ] && [ "$copy" != "$pinned" ]; then
-      warn core "$core is lokf $copy's schema and the toolkit is lokf $pinned - copy the installed package's lokf.yaml over it, as step 1 of ktl-librarian's domain-vocabulary.md shows"
+      warn core "$core is lokf $copy's schema and the toolkit is lokf $pinned - the next sync writes the pinned release's lokf.yaml over it, or copy the installed package's by hand, as step 1 of ktl-librarian's domain-vocabulary.md shows"
     fi
   done
   if have just; then ok just "just $(just --version 2>/dev/null | sed 's/^just //')"; else info just "just not installed - uvx --from rust-just just works the same"; fi
@@ -394,10 +394,12 @@ skill_md_body() {
        { lead = 0; print }' "$1"
 }
 # Two copies of a skill hold one release when every file matches, the
-# SKILL.md compared through skill_md_head and skill_md_body.
+# SKILL.md compared through skill_md_head and skill_md_body. The .ktl-release
+# file that ktl skills install leaves in a copy is passed over.
 same_skill() {
   local differ
-  differ="$(diff -rq "$1" "$2" 2>&1)" && return 0
+  differ="$(diff -rq "$1" "$2" 2>&1 | grep -vF .ktl-release)"
+  [ -z "$differ" ] && return 0
   [ "$differ" = "Files $1/SKILL.md and $2/SKILL.md differ" ] || return 1
   cmp -s <(skill_md_head "$1/SKILL.md") <(skill_md_head "$2/SKILL.md") && cmp -s <(skill_md_body "$1/SKILL.md") <(skill_md_body "$2/SKILL.md")
 }
@@ -425,7 +427,7 @@ if [ -n "$found" ]; then
       [ -d "$root/$dir/$s" ] || continue
       if [ -z "$first" ]; then first="$root/$dir/$s"
       elif [ "$(cd "$first" && pwd -P)" != "$(cd "$root/$dir/$s" && pwd -P)" ] && ! same_skill "$first" "$root/$dir/$s"; then
-        warn skills "two copies of $s differ: ${first#"$root"/} and $dir/$s - one is stale; reinstall or remove it"
+        warn skills "two copies of $s differ: ${first#"$root"/} and $dir/$s - one is stale; ktl skills update replaces it, or remove it"
       fi
     done
   done
