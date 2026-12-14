@@ -20,7 +20,10 @@ name: Semantic release
 # Configure required reviewers on it in this repository's own
 # Settings > Environments (creating the environment here does not do that
 # for you). Otherwise every qualifying merge to main will cut a release with
-# no human step in between.
+# no human step in between. `due` runs first and lets `release` start only
+# when a commit since the last tag would release, so a push that releases
+# nothing (a Dependabot bump, a sync) asks nobody for an approval and holds
+# up no later run.
 
 on:
   pull_request:
@@ -34,6 +37,13 @@ on:
     branches: [main]
 
 permissions: {}
+
+# A commit that releases: the types are .releaserc.json's, the Conventional
+# Commits preset's feat/fix plus this repository's `security`, and any type
+# marked breaking by a `!` or a BREAKING CHANGE footer. `plan` and `due` both
+# test commits against it.
+env:
+  RELEASING: '^((feat|fix|security)(\([^)]*\))?!?:|[a-z]+(\([^)]*\))?!:|BREAKING CHANGE:)'
 
 concurrency:
   group: semantic-release-${{ github.ref }}
@@ -66,19 +76,16 @@ jobs:
       - name: Install semantic-release from its lockfile
         run: npm ci --prefix .release --no-audit --no-fund --ignore-scripts
 
-      # Would these commits release? The types are .releaserc.json's: the
-      # Conventional Commits preset's feat/fix plus this repository's
-      # `security`, and any type marked breaking by a `!` or a BREAKING CHANGE
-      # footer. The preset is named because the default, angular, does not
-      # read the `!`, so it would skip a `feat!:` commit altogether. Both
-      # checks below key off this one answer.
+      # Would these commits release, by RELEASING above? .releaserc.json
+      # names the Conventional Commits preset because the default, angular,
+      # does not read the `!`, so it would skip a `feat!:` commit altogether.
+      # Both checks below key off this one answer.
       - name: Read whether these commits would release
         id: commits
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          if git log --format='%s%n%b' "$BASE..HEAD" \
-            | grep -qE '^((feat|fix|security)(\([^)]*\))?!?:|[a-z]+(\([^)]*\))?!:|BREAKING CHANGE:)'; then
+          if git log --format='%s%n%b' "$BASE..HEAD" | grep -qE "$RELEASING"; then
             echo "releases=true" >> "$GITHUB_OUTPUT"
           else
             echo "releases=false" >> "$GITHUB_OUTPUT"
@@ -134,8 +141,41 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: .release/node_modules/.bin/semantic-release --dry-run
 
-  release:
+  # Would the commits since the last tag release, by RELEASING above? With
+  # no v* tag the answer is yes, so `release` starts and its own guard stops
+  # it.
+  due:
     if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      releases: ${{ steps.commits.outputs.releases }}
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Read whether the commits since the last tag would release
+        id: commits
+        run: |
+          last="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null)" || last=""
+          if [ -z "$last" ] || git log --format='%s%n%b' "$last..HEAD" | grep -qE "$RELEASING"; then
+            echo "releases=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "releases=false" >> "$GITHUB_OUTPUT"
+            echo "No feat/fix/security or breaking commit since $last, so this push releases nothing and the release job does not start."
+          fi
+
+  release:
+    needs: due
+    if: github.event_name == 'push' && needs.due.outputs.releases == 'true'
     runs-on: ubuntu-latest
     environment: release
     permissions:
