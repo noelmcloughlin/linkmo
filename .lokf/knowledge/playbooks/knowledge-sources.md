@@ -61,7 +61,7 @@ exclusions:
     reason: The ktl-website skill's site code and this repository's values for it, which describe no behaviour of the template.
 generated:
   by: process:ktl-librarian
-  at: "2026-12-04T00:49:17Z"
+  at: "2026-12-14T22:19:25Z"
 status: draft
 verified:
   - by: process:ktl-librarian
@@ -74,7 +74,7 @@ This bundle is derived from the repository's own files. Each row names a source,
 
 | Source | Yields | Re-check |
 | --- | --- | --- |
-| `copier.yaml`, `template/` | the template `Service`, the command line, API, browse database and forms `Service` concepts, and the `GlossaryTerm` concepts | the module docstrings under `template/{{ linkmo_dir }}/src/`, the header comments of the exposure file and count table templates, and the questions and `_skip_if_exists` in `copier.yaml` |
+| `copier.yaml`, `template/` | the template `Service`, the command line, API, browse database, forms and page assets `Service` concepts, and the `GlossaryTerm` concepts | the module docstrings under `template/{{ linkmo_dir }}/src/`, the header comments of the exposure file and count table templates, and the questions and `_skip_if_exists` in `copier.yaml` |
 | `README.md`, `docs/` | the getting-started `Tutorial`, the storing, browsing and keeping-current `Playbook` concepts, and the questions `Reference` | the README's quick start, and the section headings of the install, usage, questions and architecture pages |
 | `CONTRIBUTING.md`, `.github/pull_request_template.md`, `pyproject.toml`, `uv.lock`, `.github/dependabot.yml` | the contributing and releasing `Playbook` concepts | the checklist and the "Releasing" section |
 | `AI_COVENANT.md`, `.github/ISSUE_TEMPLATE/` | the AI covenant `Policy` | the section headings, and the "AI Assistance" note that ends each template |

@@ -1,5 +1,13 @@
 # Change Log
 
+## 2026-12-14
+
+* **Added**: Page script assets, derived from `web_assets.py`, which `just fetch-assets` uses to vendor the API pages' and the form page's scripts instead of loading them from the jsDelivr CDN.
+* **Changed**: Contributing's checklist bullet on pinning a script now names `web_assets.py`, which pins every page script, in place of json-editor alone in `server.py`.
+* **Changed**: Knowledge sources now lists the page assets Service among what `copier.yaml` and `template/` yield.
+* **Changed**: Generated HTTP API now says its reference pages load their scripts from the project's vendored copy or the jsDelivr CDN, and joins the page script assets concept.
+* **Changed**: Record forms now says json-editor loads from the project's vendor copy or the jsDelivr CDN, now that `just fetch-assets` can vendor it, and joins the page script assets concept.
+
 ## 2026-12-04
 
 * **Added**: Lint and docs workflow, derived from `.github/workflows/lint-and-docs.yaml`.

@@ -11,6 +11,9 @@ sources:
   - resource: docs/usage.md
     id: usage.md
     excerpt: The API publishes its OpenAPI 3.1 contract at `/openapi.json`, with pages at `/docs`, `/redoc` and `/scalar`.
+  - resource: docs/usage.md
+    id: pages-scripts
+    excerpt: The pages at `/docs`, `/redoc`, `/scalar` and `/forms` load their scripts from the jsDelivr CDN. To serve them from the project instead, run `just fetch-assets`.
 isPartOf:
   - https://noelmcloughlin.github.io/linkmo/knowledge/services/copier-template
 dependsOn:
@@ -18,10 +21,11 @@ dependsOn:
   - https://noelmcloughlin.github.io/linkmo/knowledge/glossary/data-source
 references:
   - https://noelmcloughlin.github.io/linkmo/knowledge/glossary/hand-written-operation
+  - https://noelmcloughlin.github.io/linkmo/knowledge/services/page-assets
 generated:
   by: process:ktl-librarian
-  at: "2026-12-04T00:45:24Z"
-  revision: "c7507afa656d33eae8d049c75610daa34045cc4f"
+  at: "2026-12-14T22:19:25Z"
+  revision: "8f6b0027a24282233a529f875fa5f55e823727ea"
 status: draft
 verified:
   - by: process:ktl-librarian
@@ -40,8 +44,10 @@ The API has three kinds of endpoint.
 
 A POST needs a key. When `<PREFIX>_API_KEY` is set, the caller sends it in the `X-API-Key` header. When it is not set, every POST is refused with a 503, unless `<PREFIX>_ALLOW_UNAUTHENTICATED_WRITES` is `1`, which is for a trusted network only.
 
-The records are read once at startup, so `/ready` answers 200 only when the data source has loaded. The API publishes its OpenAPI 3.1 contract at `/openapi.json`, with pages at `/docs`, `/redoc` and `/scalar`.[^usage.md] A listing answers with `{"items", "count", "validation_errors"}`, and one record with `{"item"}`, the same JSON the command line prints.
+The records are read once at startup, so `/ready` answers 200 only when the data source has loaded. The API publishes its OpenAPI 3.1 contract at `/openapi.json`, with pages at `/docs`, `/redoc` and `/scalar`, which load their scripts from the project's vendor copy at `/assets/<name>` once `just fetch-assets` has made one, and from the jsDelivr CDN otherwise.[^usage.md][^pages-scripts] A listing answers with `{"items", "count", "validation_errors"}`, and one record with `{"item"}`, the same JSON the command line prints.
 
 `just serve` runs the API on port 8000 by default, and `just gen-openapi` writes its contract to a file without starting a server.
 
 [^usage.md]: docs/usage.md, "Ask questions", which also gives the port
+
+[^pages-scripts]: docs/usage.md, "The pages' scripts"
