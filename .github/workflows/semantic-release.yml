@@ -38,12 +38,15 @@ on:
 
 permissions: {}
 
-# A commit that releases: the types are .releaserc.json's, the Conventional
-# Commits preset's feat/fix plus this repository's `security`, and any type
-# marked breaking by a `!` or a BREAKING CHANGE footer. `plan` and `due` both
-# test commits against it.
+# The commit messages that release, by .releaserc.json and commit-analyzer's
+# default rules. A header releases with feat, fix, perf or security, or with
+# any type marked breaking by `!`; .releaserc.json names the
+# conventionalcommits preset because the default, angular, ignores the `!`.
+# A body line releases when it is a breaking-change note, in upper or lower
+# case, or the line git revert writes.
 env:
-  RELEASING: '^((feat|fix|security)(\([^)]*\))?!?:|[a-z]+(\([^)]*\))?!:|BREAKING CHANGE:)'
+  RELEASING_HEADER: '^((feat|fix|perf|security)(\([^)]*\))?!?|[[:alnum:]_]+(\([^)]*\))?!): '
+  RELEASING_BODY: '^([[:space:]|*]*(BREAKING[ -]CHANGE|[Bb]reaking[ -][Cc]hange)[[:space:]:]|This reverts commit )'
 
 concurrency:
   group: semantic-release-${{ github.ref }}
@@ -76,20 +79,17 @@ jobs:
       - name: Install semantic-release from its lockfile
         run: npm ci --prefix .release --no-audit --no-fund --ignore-scripts
 
-      # Would these commits release, by RELEASING above? .releaserc.json
-      # names the Conventional Commits preset because the default, angular,
-      # does not read the `!`, so it would skip a `feat!:` commit altogether.
       # Both checks below key off this one answer.
       - name: Read whether these commits would release
         id: commits
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          if git log --format='%s%n%b' "$BASE..HEAD" | grep -qE "$RELEASING"; then
+          if git log --format=%B "$BASE..HEAD" | grep -qE -e "$RELEASING_HEADER" -e "$RELEASING_BODY"; then
             echo "releases=true" >> "$GITHUB_OUTPUT"
           else
             echo "releases=false" >> "$GITHUB_OUTPUT"
-            echo "No feat/fix/security or breaking commit here, so this pull request releases nothing."
+            echo "No commit here would release, so this pull request releases nothing."
           fi
 
       # With no v* tag at all, semantic-release treats the next release as the
@@ -128,11 +128,10 @@ jobs:
         env:
           TITLE: ${{ github.event.pull_request.title }}
         run: |
-          if printf '%s\n' "$TITLE" \
-            | grep -qE '^((feat|fix|security)(\([^)]*\))?!?:|[a-z]+(\([^)]*\))?!:)'; then
+          if printf '%s\n' "$TITLE" | grep -qE -e "$RELEASING_HEADER"; then
             echo "Title carries a releasing type, so a squash merge releases too."
           else
-            echo "::error::These commits would release, but the pull request title '$TITLE' has no releasing type (feat:, fix:, security:, or a breaking '!'). A squash merge uses the title as the commit subject and would release nothing - retitle the pull request, or use a merge commit."
+            echo "::error::These commits would release, but the pull request title '$TITLE' has no releasing type (feat:, fix:, perf:, security:, or a breaking '!'). A squash merge can take the title as its subject and release nothing, so retitle the pull request."
             exit 1
           fi
 
@@ -141,7 +140,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: .release/node_modules/.bin/semantic-release --dry-run
 
-  # Would the commits since the last tag release, by RELEASING above? With
+  # Would the commits since the last tag release? With
   # no v* tag the answer is yes, so `release` starts and its own guard stops
   # it.
   due:
@@ -166,11 +165,11 @@ jobs:
         id: commits
         run: |
           last="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null)" || last=""
-          if [ -z "$last" ] || git log --format='%s%n%b' "$last..HEAD" | grep -qE "$RELEASING"; then
+          if [ -z "$last" ] || git log --format=%B "$last..HEAD" | grep -qE -e "$RELEASING_HEADER" -e "$RELEASING_BODY"; then
             echo "releases=true" >> "$GITHUB_OUTPUT"
           else
             echo "releases=false" >> "$GITHUB_OUTPUT"
-            echo "No feat/fix/security or breaking commit since $last, so this push releases nothing and the release job does not start."
+            echo "::notice::No commit since $last would release, so the release job does not start."
           fi
 
   release:

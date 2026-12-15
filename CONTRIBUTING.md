@@ -35,7 +35,7 @@ This page is a checklist for work on the template. The code's comments and docst
 
 ## Releasing
 
-- Only `feat:`, `fix:` and `security:` commits, and breaking changes, cut a release. A pull request that would release needs its type in its title too, because a squash merge takes its subject from the title.
+- `feat:`, `fix:`, `perf:` and `security:` commits, reverts made with `git revert`, and breaking changes cut a release. A pull request that would release needs a releasing type in its title too, because a squash merge can take its subject from the title.
 
 - On a merge to `main`, [semantic-release.yml](.github/workflows/semantic-release.yml) dates the Unreleased section, commits `CHANGELOG.md`, tags `vX.Y.Z` and publishes the GitHub Release with the same text. It refuses an empty section. No file carries the version: copier reads the tag. While `KNOWLEDGE_RELEASE_ENABLED` is `true`, it then dispatches [knowledge-release.yaml](.github/workflows/knowledge-release.yaml), which attaches the knowledge bundle to the release as a zip.
 
