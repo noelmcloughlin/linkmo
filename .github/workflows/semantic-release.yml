@@ -1,36 +1,25 @@
 name: Semantic release
 
-# Computes the next version of the template from Conventional Commits on
-# `main` and promotes CHANGELOG.md's "## [Unreleased]" section into a dated
-# heading via .github/scripts/changelog-release.mjs, then tags the commit and
-# publishes a GitHub Release built from that same text. No file carries the
-# version: copier reads it from the tag and records it in each host's answers
-# file, so CHANGELOG.md is the only file this job commits.
+# Computes the next version from the Conventional Commits on `main`, promotes
+# CHANGELOG.md's "## [Unreleased]" section to a dated heading with
+# .github/scripts/changelog-release.mjs, tags the commit and publishes a
+# GitHub Release with the same text. No file carries the version: copier
+# reads it from the tag.
 #
-# The template stays below 1.0.0 until its questions settle. Two things keep
-# it there. The `v0.1.0` tag, the first release, stops semantic-release
-# defaulting a first-ever release to 1.0.0, and .releaserc.json maps a
-# breaking change to a minor bump rather than a major one, so 0.x continues
-# until someone removes that rule. See CONTRIBUTING.md, "Releasing".
+# The `v0.1.0` tag and .releaserc.json's rule that a breaking change bumps the
+# minor version keep the template below 1.0.0. See CONTRIBUTING.md,
+# "Releasing".
 #
-# `plan` previews every pull request into main with `--dry-run`, which
-# writes nothing and needs no write scope. So a broken commit message or a
-# broken exec script is caught in review, not after merge. `release` runs
+# `plan` checks that a pull request whose commits would release has a
+# changelog entry and a releasing title. `due` reads whether a commit since
+# the last tag would release; if one would, `release` starts. `release` runs
 # only on a push to main and sits behind the `release` GitHub Environment.
-# Configure required reviewers on it in this repository's own
-# Settings > Environments (creating the environment here does not do that
-# for you). Otherwise every qualifying merge to main will cut a release with
-# no human step in between. `due` runs first and lets `release` start only
-# when a commit since the last tag would release, so a push that releases
-# nothing (a Dependabot bump, a sync) asks nobody for an approval and holds
-# up no later run.
+# So a push that would release nothing asks for no approval.
 
 on:
   pull_request:
-    # `edited` matters: the title check below is the one check a person clears
-    # by retitling the pull request rather than by pushing. Without it the
-    # default types (opened, synchronize, reopened) never fire again, so the
-    # fix the error message asks for could not clear the check it failed.
+    # `edited` reruns the checks when the title changes, which is how a person
+    # clears the title check.
     types: [opened, synchronize, reopened, edited]
     branches: [main]
   push:
@@ -73,13 +62,11 @@ jobs:
         with:
           node-version: 26
 
-      # .release/package-lock.json pins the release tools and every
-      # package they pull in, and Dependabot keeps it current. They are not a
-      # dependency of the project.
+      # .release/package-lock.json pins the release tools, and Dependabot
+      # keeps it current.
       - name: Install semantic-release from its lockfile
         run: npm ci --prefix .release --no-audit --no-fund --ignore-scripts
 
-      # Both checks below key off this one answer.
       - name: Read whether these commits would release
         id: commits
         env:
@@ -92,9 +79,6 @@ jobs:
             echo "No commit here would release, so this pull request releases nothing."
           fi
 
-      # With no v* tag at all, semantic-release treats the next release as the
-      # first and makes it 1.0.0. The `v0.1.0` tag is what keeps this
-      # repository in 0.x.
       - name: Refuse to release before the first tag exists
         if: steps.commits.outputs.releases == 'true'
         run: |
@@ -103,26 +87,14 @@ jobs:
             exit 1
           fi
 
-      # semantic-release detects a pull_request event itself and exits before
-      # running any plugin, including @semantic-release/exec's verifyRelease
-      # hook. So the --dry-run below never calls changelog-release.mjs check
-      # on this event. An empty "## [Unreleased]" would otherwise pass a
-      # pull request and only fail at release time. Call it directly, but
-      # only when these commits would release, or a chore-only pull request
-      # (a Dependabot bump, a docs tidy) fails for lacking notes it was never
-      # meant to write.
+      # On a pull request semantic-release stops before it loads its plugins,
+      # so the run below never calls `changelog-release.mjs check`.
       - name: Refuse an empty changelog entry when these commits would release
         if: steps.commits.outputs.releases == 'true'
         run: node .github/scripts/changelog-release.mjs check
 
-      # A squash merge takes its commit subject from the pull request title,
-      # and GitHub's default title is the branch name in words, which carries
-      # no type. A typed `fix:` commit then reaches main as "Fix the thing
-      # (#12)" and releases nothing, leaving its notes stranded in
-      # "## [Unreleased]". So when the commits would release, the title must
-      # too: then either merge strategy releases. The title is read through
-      # `env:`, never interpolated into the script, since anyone can open a
-      # pull request.
+      # A squash merge can take its subject from the pull request title. The
+      # title is read through `env:` because anyone can open a pull request.
       - name: Refuse a title that would lose the release on a squash merge
         if: steps.commits.outputs.releases == 'true'
         env:
@@ -135,14 +107,15 @@ jobs:
             exit 1
           fi
 
-      - name: Preview the next release
+      # This shows that the pinned tool installs and starts. On a pull request
+      # it stops there, before it reads .releaserc.json.
+      - name: Start the pinned semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: .release/node_modules/.bin/semantic-release --dry-run
 
-  # Would the commits since the last tag release? With
-  # no v* tag the answer is yes, so `release` starts and its own guard stops
-  # it.
+  # With no v* tag the answer is yes, so `release` starts and its guard fails
+  # the run.
   due:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -186,12 +159,9 @@ jobs:
         with:
           egress-policy: audit
 
-      # This job's own job is to push a commit and a tag to `main` and to
-      # create the release. So it keeps the checkout action's default
-      # credential helper rather than passing persist-credentials: false,
-      # unlike the read-only `plan` job above. Nothing untrusted runs in this
-      # job, only the pinned release tool above and this repository's own
-      # reviewed script.
+      # Keeps the checkout's credentials, which push the changelog commit and
+      # the tag. Only the pinned release tools and this repository's own script
+      # run in this job.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -221,13 +191,10 @@ jobs:
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
         run: .release/node_modules/.bin/semantic-release
 
-      # The release above is made with GITHUB_TOKEN, and GitHub starts no
-      # workflow from an event that token causes, so knowledge-release.yaml's
-      # release trigger never fires here. A dispatch is the one exception, so
-      # once KNOWLEDGE_RELEASE_ENABLED turns that workflow on, this step asks
-      # for the bundle zip directly, built from the tag. semantic-release
-      # commits and tags in this checkout, so the new tag is on HEAD. A run
-      # that released nothing leaves HEAD untagged, and the step stops there.
+      # GitHub starts no workflow from a release made with GITHUB_TOKEN, but it
+      # does from a dispatch, so this step asks knowledge-release.yaml for the
+      # bundle zip. semantic-release tags HEAD, so an untagged HEAD means this
+      # run released nothing.
       - name: Attach the knowledge bundle
         if: vars.KNOWLEDGE_RELEASE_ENABLED == 'true'
         env:
