@@ -1,5 +1,10 @@
 # Change Log
 
+## 2026-12-15
+
+* **Changed**: Releasing the template; `perf:` commits and reverts release too. The release job starts only when a commit would release.
+* **Changed**: Semantic release workflow, which gains the `due` job that starts the release job only when a commit would release.
+
 ## 2026-12-14
 
 * **Added**: Page script assets, derived from `web_assets.py`, which `just fetch-assets` uses to vendor the API pages' and the form page's scripts instead of loading them from the jsDelivr CDN.
