@@ -1,5 +1,10 @@
 # Change Log
 
+## 2026-12-15
+
+* **Changed**: Releasing the template; `perf:` commits and reverts release too, and the release job starts only when a commit would release.
+* **Changed**: Semantic release workflow, which gains the `due` job that starts the release job only when a commit would release.
+
 ## 2026-12-04
 
 * **Added**: Lint and docs workflow, derived from `.github/workflows/lint-and-docs.yaml`.
