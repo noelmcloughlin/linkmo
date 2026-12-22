@@ -1,0 +1,17 @@
+id: 50803836031-1
+workflow: knowledge-librarian
+trigger: schedule
+started_at: '2026-12-21T12:47:04Z'
+ended_at: '2026-12-21T12:48:09Z'
+commit: fced94dff1ffb150f8d9bdff076aa772b7f8390c
+work_list: sha256:2f2cf7fa7894d463e7f568a0e9afe9e5c042c820bddc8a003fdbaa5122365b4e
+agents:
+- role: skill
+  name: ktl-librarian
+  version: 0.77.0
+- role: harness
+  name: npx -y @anthropic-ai/claude-code@2.1.281 --permission-mode dontAsk --allowedTools
+    Read,Edit(/.lokf/patch.yaml),Bash(git:*),Bash(uv:*),Bash(uvx:*),Bash(just:*),Bash(bash:*)
+agent_exit: 1
+outcome: agent_failed
+url: https://github.com/noelmcloughlin/linkmo/actions/runs/50803836031/attempts/1
