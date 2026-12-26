@@ -10,7 +10,7 @@ A version is a git tag, which copier records in each host's `.copier-answers.lin
 
 - **The sidecar copies and the skills pin are at Knowledge Trust Ladder [v0.76.0](https://github.com/noelmcloughlin/knowledge-trust-ladder/compare/v0.72.0...v0.76.0), which brings the new website style.**
 - **The release job starts only when a commit since the last tag would release, so a merge that releases nothing waits for no approval.**
-- **The sidecar copies and the skills pin are at Knowledge Trust Ladder [v0.78.0](https://github.com/noelmcloughlin/knowledge-trust-ladder/compare/v0.76.0...v0.78.0).**
+- **The sidecar copies and the skills pin are at Knowledge Trust Ladder [v0.79.0](https://github.com/noelmcloughlin/knowledge-trust-ladder/compare/v0.76.0...v0.79.0).**
 
 ### Fixed
 
