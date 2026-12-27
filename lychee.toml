@@ -18,6 +18,11 @@ exclude = [
   # step checks each such link through GitHub's API instead, so a deleted or
   # moved issue still fails.
   '^https://github\.com/[^/]+/[^/]+/(issues|pull)/[0-9]+',
+  # The README's badge images. Both services often time out for a CI runner
+  # on every retry while answering elsewhere. Drop this if CI reaches them
+  # reliably again.
+  '^https://img\.shields\.io/',
+  '^https://api\.scorecard\.dev/',
 ]
 
 # The local test environment and its caches hold other projects' Markdown.
