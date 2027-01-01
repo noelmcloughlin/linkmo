@@ -1,0 +1,30 @@
+id: 53146815010-1
+workflow: knowledge-librarian
+trigger: schedule
+started_at: '2027-01-01T13:44:00Z'
+ended_at: '2027-01-01T13:49:32Z'
+commit: dd04c11caf216e7d95932abeaab829739776dd3a
+work_list: sha256:df11230d6a99758ff16e3c656b28e0031f1665c56a80a66c2e44982af20ccc71
+patch_file: sha256:38be87bd1240651e20fc5ee2f1a5a48ef22339ce265c8d7002d033c757aaa8f4
+agents:
+- role: skill
+  name: ktl-librarian
+  version: 0.80.0
+- role: harness
+  name: npx -y @anthropic-ai/claude-code@2.1.281 --permission-mode dontAsk --allowedTools
+    Read,Edit(/.lokf/patch.yaml),Bash(git:*),Bash(uv:*),Bash(uvx:*),Bash(just:*),Bash(bash:*)
+agent_exit: 0
+checks:
+- name: write-scope
+  result: success
+- name: pen
+  result: success
+- name: lokf-validate
+  result: success
+- name: conventions
+  result: success
+- name: provenance
+  result: success
+outcome: changed
+pull_request: 51
+url: https://github.com/noelmcloughlin/linkmo/actions/runs/53146815010/attempts/1
