@@ -1,5 +1,9 @@
 # Change Log
 
+## 2027-01-01
+
+* **Changed**: Check links workflow now says it checks a broken link twice before failing, warns instead of failing when only raw.githubusercontent.com still answers 503, and skips the shields.io and scorecard.dev badges too; `links.yaml` and `lychee.toml` gained all three since the concept was last derived.
+
 ## 2026-12-15
 
 * **Changed**: Releasing the template; `perf:` commits and reverts release too. The release job starts only when a commit would release.
